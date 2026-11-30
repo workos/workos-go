@@ -22,6 +22,8 @@ type ConnectCompleteOAuth2Params struct {
 	User *UserObject `json:"user" url:"-"`
 	// UserConsentOptions is array of [User Consent Options](https://workos.com/docs/reference/workos-connect/standalone/user-consent-options) to store with the session.
 	UserConsentOptions []*UserConsentOption `json:"user_consent_options,omitempty" url:"-"`
+	// OrganizationID is the ID of the organization to bind the authorization to. The user must be an active member of it, and the organization picker is not shown.
+	OrganizationID *string `json:"organization_id,omitempty" url:"-"`
 }
 
 // CompleteOAuth2 complete external authentication

@@ -671,6 +671,22 @@ type InvalidEmailErrorBody struct {
 	Message string `json:"message"`
 }
 
+// InvalidOrganizationIDErrorBody represents an invalid organization id error body.
+type InvalidOrganizationIDErrorBody struct {
+	// Code is the error code identifying the type of error.
+	Code string `json:"code"`
+	// Message is a human-readable description of the error.
+	Message string `json:"message"`
+}
+
+// InvalidOrganizationMembershipErrorBody represents an invalid organization membership error body.
+type InvalidOrganizationMembershipErrorBody struct {
+	// Code is the error code identifying the type of error.
+	Code string `json:"code"`
+	// Message is a human-readable description of the error.
+	Message string `json:"message"`
+}
+
 // EmailAlreadyInUseErrorBody represents an email already in use error body.
 type EmailAlreadyInUseErrorBody struct {
 	// Code is the error code identifying the type of error.
@@ -911,14 +927,6 @@ type ExternalIDAlreadyUsedErrorBody struct {
 
 // InvalidLocaleErrorBody represents an invalid locale error body.
 type InvalidLocaleErrorBody struct {
-	// Code is the error code identifying the type of error.
-	Code string `json:"code"`
-	// Message is a human-readable description of the error.
-	Message string `json:"message"`
-}
-
-// InvalidOrganizationIDErrorBody represents an invalid organization id error body.
-type InvalidOrganizationIDErrorBody struct {
 	// Code is the error code identifying the type of error.
 	Code string `json:"code"`
 	// Message is a human-readable description of the error.
@@ -1220,6 +1228,14 @@ type PasskeyProgressiveEnrollmentErrorBody struct {
 
 // RadarChallengeErrorBody represents a radar challenge error body.
 type RadarChallengeErrorBody struct {
+	// Code is the error code identifying the type of error.
+	Code string `json:"code"`
+	// Message is a human-readable description of the error.
+	Message string `json:"message"`
+}
+
+// RadarEmailChallengeErrorBody represents a radar email challenge error body.
+type RadarEmailChallengeErrorBody struct {
 	// Code is the error code identifying the type of error.
 	Code string `json:"code"`
 	// Message is a human-readable description of the error.

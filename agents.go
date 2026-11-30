@@ -214,6 +214,21 @@ func (s *AgentService) CreateValidate(ctx context.Context, params *AgentsCreateV
 	return &result, nil
 }
 
+// AgentsListRegistrationsParams contains the parameters for ListRegistrations.
+type AgentsListRegistrationsParams struct {
+	PaginationParams
+	// UserID is only return registrations whose agent identity is bound to this user.
+	UserID *string `url:"user_id,omitempty" json:"-"`
+	// OrganizationID is only return registrations belonging to this organization.
+	OrganizationID *string `url:"organization_id,omitempty" json:"-"`
+}
+
+// ListRegistrations list agent registrations
+// List the agent registrations in the environment of the API key used to authenticate the request, optionally filtered by organization or user.
+func (s *AgentService) ListRegistrations(ctx context.Context, params *AgentsListRegistrationsParams, opts ...RequestOption) *Iterator[AgentRegistration] {
+	return newIterator[AgentRegistration](ctx, s.client, "GET", "/agents/registrations", params, "after", "data", opts, map[string]string{"limit": "10", "order": "desc"})
+}
+
 // GetRegistration get an agent registration
 // Retrieve the details of an agent registration by ID. The registration is scoped to the environment of the API key used to authenticate the request.
 func (s *AgentService) GetRegistration(ctx context.Context, id string, opts ...RequestOption) (*AgentRegistration, error) {
