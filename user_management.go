@@ -964,6 +964,17 @@ func (s *UserManagementService) GetByExternalID(ctx context.Context, externalID 
 	return &result, nil
 }
 
+// GetIdentity get a user by identity
+// Get the user that holds an identity, by the identity's provider and its ID in that provider, as returned by [Get user identities](https://workos.com/docs/reference/authkit/identity/list).
+func (s *UserManagementService) GetIdentity(ctx context.Context, provider string, idpID string, opts ...RequestOption) (*User, error) {
+	var result User
+	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/user_management/users/identities/%s/%s", url.PathEscape(provider), url.PathEscape(idpID)), nil, nil, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // Get a user
 // Get the details of an existing user.
 func (s *UserManagementService) Get(ctx context.Context, id string, opts ...RequestOption) (*User, error) {
