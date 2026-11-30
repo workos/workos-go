@@ -4,6 +4,8 @@ package workos
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
@@ -19,15 +21,57 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func cacheTestJWK(t *testing.T, kid string) *JWKSResponseKeys {
+// cacheTestKey is a JWK as the JWKS endpoint sends it. The tests do not use
+// the generated JWKSResponse model, because the verifier does not read it.
+type cacheTestKey struct {
+	Kid string `json:"kid,omitempty"`
+	Kty string `json:"kty,omitempty"`
+	Alg string `json:"alg,omitempty"`
+	Use string `json:"use,omitempty"`
+	N   string `json:"n,omitempty"`
+	E   string `json:"e,omitempty"`
+	Crv string `json:"crv,omitempty"`
+	X   string `json:"x,omitempty"`
+	Y   string `json:"y,omitempty"`
+}
+
+type cacheTestKeySet struct {
+	Keys []*cacheTestKey `json:"keys"`
+}
+
+func cacheTestJWK(t *testing.T, kid string) *cacheTestKey {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
-	return &JWKSResponseKeys{
+	return &cacheTestKey{
 		Kid: kid, Kty: "RSA", Alg: "RS256", Use: "sig",
 		N: base64.RawURLEncoding.EncodeToString(key.N.Bytes()),
 		E: base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes()),
 	}
+}
+
+func cacheTestECJWK(t *testing.T, kid string) *cacheTestKey {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	public, err := key.PublicKey.ECDH()
+	require.NoError(t, err)
+	point := public.Bytes() // 0x04, then X and Y with 32 bytes each
+	return &cacheTestKey{
+		Kid: kid, Kty: "EC", Crv: "P-256", Alg: "ES256", Use: "sig",
+		X: base64.RawURLEncoding.EncodeToString(point[1:33]),
+		Y: base64.RawURLEncoding.EncodeToString(point[33:]),
+	}
+}
+
+var uniqueCacheTestClients atomic.Int32
+
+// uniqueCacheTestClientID returns a client ID that no other test uses. The
+// JWKS cache key contains the client ID. Thus a client with this ID has its
+// own cache entry, also when its test server gets the port of an earlier test
+// server.
+func uniqueCacheTestClientID() string {
+	return fmt.Sprintf("cache-test-%d", uniqueCacheTestClients.Add(1))
 }
 
 func ageSessionJWKS(client *Client, age time.Duration) {
@@ -53,7 +97,7 @@ func TestSessionJWKSRotationAndExpiry(t *testing.T) {
 		if rotation.Load() {
 			key = rotated
 		}
-		_ = json.NewEncoder(w).Encode(JWKSResponse{Keys: []*JWKSResponseKeys{key}})
+		_ = json.NewEncoder(w).Encode(cacheTestKeySet{Keys: []*cacheTestKey{key}})
 	}))
 	defer server.Close()
 	client := NewClient("sk_test", WithBaseURL(server.URL), WithClientID("rotation"))
@@ -88,7 +132,7 @@ func TestSessionJWKSCacheBoundAndClientIDIsolation(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
-		_ = json.NewEncoder(w).Encode(JWKSResponse{Keys: []*JWKSResponseKeys{jwk}})
+		_ = json.NewEncoder(w).Encode(cacheTestKeySet{Keys: []*cacheTestKey{jwk}})
 	}))
 	defer server.Close()
 	// The least recently attempted entry still has a fetch in flight: evicting
@@ -120,7 +164,7 @@ func TestSessionJWKSCacheBoundAndClientIDIsolation(t *testing.T) {
 func TestSessionJWKSEvictionStaysBoundedWhenAllInflight(t *testing.T) {
 	jwk := cacheTestJWK(t, "key")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(JWKSResponse{Keys: []*JWKSResponseKeys{jwk}})
+		_ = json.NewEncoder(w).Encode(cacheTestKeySet{Keys: []*cacheTestKey{jwk}})
 	}))
 	defer server.Close()
 	// Fill the cache with in-flight entries only; the oldest attempt is entry 0.
@@ -202,7 +246,7 @@ func TestSessionJWKSCanceledFetchDoesNotStartCooldown(t *testing.T) {
 				<-r.Context().Done()
 				return
 			}
-			_ = json.NewEncoder(w).Encode(JWKSResponse{Keys: []*JWKSResponseKeys{jwk}})
+			_ = json.NewEncoder(w).Encode(cacheTestKeySet{Keys: []*cacheTestKey{jwk}})
 		}))
 		defer server.Close()
 		client := NewClient("sk_test", WithBaseURL(server.URL), WithClientID("canceled"))
@@ -247,25 +291,25 @@ func TestSessionJWKSRejectsInvalidKeyMetadata(t *testing.T) {
 	// token is not judged and callers may retry once it is corrected.
 	for _, tc := range []struct {
 		name        string
-		mutate      func(*JWKSResponseKeys)
+		mutate      func(*cacheTestKey)
 		unavailable bool
 	}{
-		{"algorithm", func(k *JWKSResponseKeys) { k.Alg = "HS256" }, false},
-		{"key type", func(k *JWKSResponseKeys) { k.Kty = "EC" }, false},
-		{"key use", func(k *JWKSResponseKeys) { k.Use = "enc" }, false},
-		{"exponent", func(k *JWKSResponseKeys) { k.E = "AA" }, false},
-		{"weak modulus", func(k *JWKSResponseKeys) { k.N = "AQAB" }, false},
-		{"duplicate key ID", func(k *JWKSResponseKeys) {}, true},
+		{"algorithm", func(k *cacheTestKey) { k.Alg = "HS256" }, false},
+		{"key type", func(k *cacheTestKey) { k.Kty = "EC" }, false},
+		{"key use", func(k *cacheTestKey) { k.Use = "enc" }, false},
+		{"exponent", func(k *cacheTestKey) { k.E = "AA" }, false},
+		{"weak modulus", func(k *cacheTestKey) { k.N = "AQAB" }, false},
+		{"duplicate key ID", func(k *cacheTestKey) {}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			jwk := *valid
 			tc.mutate(&jwk)
-			keys := []*JWKSResponseKeys{&jwk}
+			keys := []*cacheTestKey{&jwk}
 			if tc.name == "duplicate key ID" {
 				keys = append(keys, valid)
 			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				_ = json.NewEncoder(w).Encode(JWKSResponse{Keys: keys})
+				_ = json.NewEncoder(w).Encode(cacheTestKeySet{Keys: keys})
 			}))
 			defer server.Close()
 			client := NewClient("sk_test", WithBaseURL(server.URL), WithClientID("invalid"))
@@ -278,4 +322,144 @@ func TestSessionJWKSRejectsInvalidKeyMetadata(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The same rules apply to an EC key, with one exception. Only a valid P-256
+// key for ES256 is usable. A key that is not usable is an unknown key, not a
+// fetch failure. The exception is a key ID that two P-256 keys have: the two
+// keys are not usable, but the key set stays available.
+func TestSessionJWKSRejectsInvalidECKeyMetadata(t *testing.T) {
+	valid := cacheTestECJWK(t, "key")
+	x, err := base64.RawURLEncoding.DecodeString(valid.X)
+	require.NoError(t, err)
+	y, err := base64.RawURLEncoding.DecodeString(valid.Y)
+	require.NoError(t, err)
+	encode := base64.RawURLEncoding.EncodeToString
+	for _, tc := range []struct {
+		name   string
+		mutate func(*cacheTestKey)
+	}{
+		{"algorithm", func(k *cacheTestKey) { k.Alg = "ES384" }},
+		{"RSA algorithm", func(k *cacheTestKey) { k.Alg = "RS256" }},
+		{"HMAC algorithm", func(k *cacheTestKey) { k.Alg = "HS256" }},
+		{"key type", func(k *cacheTestKey) { k.Kty = "RSA" }},
+		{"key use", func(k *cacheTestKey) { k.Use = "enc" }},
+		{"curve", func(k *cacheTestKey) { k.Crv = "P-384" }},
+		{"missing curve", func(k *cacheTestKey) { k.Crv = "" }},
+		{"missing coordinate", func(k *cacheTestKey) { k.Y = "" }},
+		{"coordinate encoding", func(k *cacheTestKey) { k.X = "!" }},
+		{"short coordinate", func(k *cacheTestKey) { k.X = encode(x[1:]) }},
+		{"long coordinate", func(k *cacheTestKey) { k.Y = encode(append([]byte{0}, y...)) }},
+		{"point not on the curve", func(k *cacheTestKey) {
+			moved := append([]byte(nil), y...)
+			moved[31] ^= 1
+			k.Y = encode(moved)
+		}},
+		{"point at infinity", func(k *cacheTestKey) { k.X, k.Y = encode(make([]byte, 32)), encode(make([]byte, 32)) }},
+		{"duplicate key ID", func(k *cacheTestKey) {}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			jwk := *valid
+			tc.mutate(&jwk)
+			keys := []*cacheTestKey{&jwk}
+			if tc.name == "duplicate key ID" {
+				keys = append(keys, valid)
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_ = json.NewEncoder(w).Encode(cacheTestKeySet{Keys: keys})
+			}))
+			defer server.Close()
+			client := NewClient("sk_test", WithBaseURL(server.URL), WithClientID(uniqueCacheTestClientID()))
+			_, err := client.sessionVerificationKey(context.Background(), valid.Kid)
+			require.ErrorContains(t, err, "unknown JWT signing key")
+			require.NotErrorIs(t, err, ErrSigningKeyUnavailable)
+		})
+	}
+	t.Run("valid", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewEncoder(w).Encode(cacheTestKeySet{Keys: []*cacheTestKey{valid}})
+		}))
+		defer server.Close()
+		client := NewClient("sk_test", WithBaseURL(server.URL), WithClientID(uniqueCacheTestClientID()))
+		_, err := client.sessionVerificationKey(context.Background(), valid.Kid)
+		require.NoError(t, err)
+	})
+}
+
+// Two usable P-256 keys with one key ID are ambiguous, and the verifier uses
+// neither key. All other keys stay usable, also an RSA key with the same key
+// ID. A third key with the key ID does not become the key for that ID.
+func TestSessionJWKSDuplicateP256KeyIDKeepsOtherKeys(t *testing.T) {
+	rsaKey, ecKey := cacheTestJWK(t, "rsa"), cacheTestECJWK(t, "ec")
+	others := []*cacheTestKey{rsaKey, ecKey, cacheTestJWK(t, "shared")}
+	duplicates := []*cacheTestKey{
+		cacheTestECJWK(t, "dup"), cacheTestECJWK(t, "dup"), cacheTestECJWK(t, "dup"),
+		cacheTestECJWK(t, "shared"), cacheTestECJWK(t, "shared"),
+	}
+	for _, tc := range []struct {
+		name string
+		keys []*cacheTestKey
+	}{
+		{"duplicates last", append(append([]*cacheTestKey{}, others...), duplicates...)},
+		{"duplicates first", append(append([]*cacheTestKey{}, duplicates...), others...)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				_ = json.NewEncoder(w).Encode(cacheTestKeySet{Keys: tc.keys})
+			}))
+			defer server.Close()
+			client := NewClient("sk_test", WithBaseURL(server.URL), WithClientID(uniqueCacheTestClientID()))
+			ctx := context.Background()
+			keys, err := client.sessionVerificationKey(ctx, rsaKey.Kid)
+			require.NoError(t, err)
+			require.NotNil(t, keys.rs256)
+			keys, err = client.sessionVerificationKey(ctx, ecKey.Kid)
+			require.NoError(t, err)
+			require.NotNil(t, keys.es256)
+			_, err = client.sessionVerificationKey(ctx, "dup")
+			require.ErrorContains(t, err, "unknown JWT signing key")
+			require.NotErrorIs(t, err, ErrSigningKeyUnavailable)
+			keys, err = client.sessionVerificationKey(ctx, "shared")
+			require.NoError(t, err)
+			require.NotNil(t, keys.rs256, "the RSA key must stay usable")
+			require.Nil(t, keys.es256, "an ambiguous P-256 key must not be usable")
+			require.Equal(t, int32(1), requests.Load(), "an ambiguous kid must respect the refresh cooldown")
+		})
+	}
+}
+
+// The JWKS can publish an EC key after the SDK cached the key set. At first,
+// the kid of that key is unknown. The SDK gets the key set again after the
+// cooldown, and not before.
+func TestSessionJWKSFetchesAddedECKeyAfterCooldown(t *testing.T) {
+	rsaKey, ecKey := cacheTestJWK(t, "rsa"), cacheTestECJWK(t, "ec")
+	var published atomic.Bool
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		keys := []*cacheTestKey{rsaKey}
+		if published.Load() {
+			keys = append(keys, ecKey)
+		}
+		_ = json.NewEncoder(w).Encode(cacheTestKeySet{Keys: keys})
+	}))
+	defer server.Close()
+	client := NewClient("sk_test", WithBaseURL(server.URL), WithClientID(uniqueCacheTestClientID()))
+	ctx := context.Background()
+	_, err := client.sessionVerificationKey(ctx, rsaKey.Kid)
+	require.NoError(t, err)
+	published.Store(true)
+	_, err = client.sessionVerificationKey(ctx, ecKey.Kid)
+	require.ErrorContains(t, err, "unknown JWT signing key")
+	require.NotErrorIs(t, err, ErrSigningKeyUnavailable)
+	require.Equal(t, int32(1), requests.Load(), "an unknown kid must respect the refresh cooldown")
+	ageSessionJWKS(client, jwksRefreshCooldown+time.Second)
+	_, err = client.sessionVerificationKey(ctx, ecKey.Kid)
+	require.NoError(t, err)
+	require.Equal(t, int32(2), requests.Load())
+	_, err = client.sessionVerificationKey(ctx, rsaKey.Kid)
+	require.NoError(t, err, "the RSA key must stay usable beside the EC key")
+	require.Equal(t, int32(2), requests.Load())
 }
