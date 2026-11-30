@@ -151,6 +151,7 @@
     "testdata/auth_method_mismatch_error.json",
     "testdata/auth_method_mismatch_error_body.json",
     "testdata/authenticate_response.json",
+    "testdata/authenticate_response_impersonator.json",
     "testdata/authenticate_response_oauth_token.json",
     "testdata/authentication_challenge.json",
     "testdata/authentication_challenge_verify_response.json",
@@ -222,6 +223,7 @@
     "testdata/client_credentials_data_integration_vended_credential.json",
     "testdata/code_challenge_not_found_error_body.json",
     "testdata/configure_data_integration_body.json",
+    "testdata/confirm_email_change.json",
     "testdata/connect_application.json",
     "testdata/connect_application_m2m.json",
     "testdata/connect_application_oauth.json",
@@ -471,6 +473,7 @@
     "testdata/invalid_metadata_error_body.json",
     "testdata/invalid_one_time_code_error_body.json",
     "testdata/invalid_organization_id_error_body.json",
+    "testdata/invalid_organization_membership_error_body.json",
     "testdata/invalid_password_hash_error_body.json",
     "testdata/invalid_pending_authentication_token_error_body.json",
     "testdata/invalid_profile_oauth_error_body.json",
@@ -506,6 +509,7 @@
     "testdata/list_agent_blueprint.json",
     "testdata/list_agent_instance.json",
     "testdata/list_agent_instance_session.json",
+    "testdata/list_agent_registration.json",
     "testdata/list_audit_log_action.json",
     "testdata/list_audit_log_schema.json",
     "testdata/list_authentication_factor.json",
@@ -593,6 +597,7 @@
     "testdata/organization_role_deleted.json",
     "testdata/organization_role_updated.json",
     "testdata/organization_selection_required_error_body.json",
+    "testdata/organization_selection_required_error_body_with_organization.json",
     "testdata/organization_selection_required_error_body_with_organizations.json",
     "testdata/organization_selection_session_authenticate_request.json",
     "testdata/organization_updated.json",
@@ -661,6 +666,7 @@
     "testdata/radar_detection_stale_account_details.json",
     "testdata/radar_detection_unrecognized_device_details.json",
     "testdata/radar_email_challenge_code_session_authenticate_request.json",
+    "testdata/radar_email_challenge_error_body.json",
     "testdata/radar_list_entry_already_present_response.json",
     "testdata/radar_sign_up_challenge_error_body.json",
     "testdata/radar_sms_challenge_code_session_authenticate_request.json",
@@ -776,6 +782,7 @@
     "testdata/user_role_assignment_source.json",
     "testdata/user_role_assignment_source_group.json",
     "testdata/user_sessions_impersonator.json",
+    "testdata/user_sessions_list_item.json",
     "testdata/user_updated.json",
     "testdata/validate_api_key.json",
     "testdata/vault_byok_key_deleted.json",
@@ -1958,6 +1965,14 @@
     "GET /directory_users/{id}": {
       "sdkMethod": "GetUser",
       "service": "directory_sync"
+    },
+    "GET /agents/registrations": {
+      "sdkMethod": "ListRegistrations",
+      "service": "agents"
+    },
+    "GET /user_management/users/identities/{provider}/{idp_id}": {
+      "sdkMethod": "GetIdentity",
+      "service": "user_management"
     }
   }
 }
