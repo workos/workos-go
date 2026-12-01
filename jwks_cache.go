@@ -317,24 +317,47 @@ func (c *Client) fetchSessionJWKS(ctx context.Context) (map[string]*sessionSigni
 }
 
 // sessionJWK holds the members that a JSON Web Key of each key type can have.
-// Alg and Use are optional members: nil shows that the key does not have the
-// member.
+// Alg and Use are optional members.
 //
 // The verifier reads the key material apart from these members, and only the
 // members of the applicable key type: n and e for an RSA key, and crv, x and y
 // for an EC key. A key can have other members, and the verifier ignores them
 // (RFC 7517 section 4).
 type sessionJWK struct {
-	Kty string  `json:"kty"`
-	Kid string  `json:"kid"`
-	Alg *string `json:"alg"`
-	Use *string `json:"use"`
+	Kty string           `json:"kty"`
+	Kid string           `json:"kid"`
+	Alg sessionJWKMember `json:"alg"`
+	Use sessionJWKMember `json:"use"`
+}
+
+// sessionJWKMember is an optional JWK member whose value must be a JSON
+// string. The zero value shows that the key does not have the member.
+type sessionJWKMember struct {
+	present bool
+	value   string
+}
+
+// UnmarshalJSON reads one occurrence of the member. The JSON decoder calls it
+// for each occurrence, and also for null. A value that is not a string is an
+// error, and null is not a string. Thus the verifier skips a key in which one
+// occurrence is not a string.
+func (m *sessionJWKMember) UnmarshalJSON(data []byte) error {
+	// A pointer shows the difference between null and a string.
+	var value *string
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	if value == nil {
+		return errors.New("workos: JWK member is not a string")
+	}
+	m.present, m.value = true, *value
+	return nil
 }
 
 // absentOr reports whether an optional JWK member is absent or has exactly the
 // value want. An empty string is a value: it is not the same as no member.
-func absentOr(member *string, want string) bool {
-	return member == nil || *member == want
+func absentOr(member sessionJWKMember, want string) bool {
+	return !member.present || member.value == want
 }
 
 // rsaPublicKey returns the public key of an RSA JWK, or nil if the key is not

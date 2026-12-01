@@ -740,6 +740,16 @@ func jwkWithout(jwk map[string]any, members ...string) map[string]any {
 	return changed
 }
 
+// jwkWithRepeatedMember returns jwk as JSON text in which member occurs two
+// times. The first occurrence has the JSON value first. The last occurrence
+// has the value that jwk has for member.
+func jwkWithRepeatedMember(t *testing.T, jwk map[string]any, member, first string) json.RawMessage {
+	t.Helper()
+	encoded, err := json.Marshal(jwk)
+	require.NoError(t, err)
+	return json.RawMessage(fmt.Sprintf("{%q:%s,%s", member, first, encoded[1:]))
+}
+
 // ecdsaSessionSignature signs digest and returns the signature in the JWS
 // form: R then S, each with the full size of the curve.
 func ecdsaSessionSignature(t *testing.T, key *ecdsa.PrivateKey, digest []byte) []byte {
@@ -854,12 +864,19 @@ func TestSessionJWTKeySets(t *testing.T) {
 		{name: "RSA key with an empty alg", keys: []any{jwkWith(k.rsaJWK, "alg", ""), k.ecJWK}, es256: true},
 		{name: "RSA key with an alg in lower case", keys: []any{jwkWith(k.rsaJWK, "alg", "rs256"), k.ecJWK}, es256: true},
 		{name: "RSA key with an empty use", keys: []any{jwkWith(k.rsaJWK, "use", ""), k.ecJWK}, es256: true},
+		{name: "RSA key with a null alg", keys: []any{jwkWith(k.rsaJWK, "alg", nil), k.ecJWK}, es256: true},
+		{name: "RSA key with a null use", keys: []any{jwkWith(k.rsaJWK, "use", nil), k.ecJWK}, es256: true},
+		{name: "RSA key with use that is not a string", keys: []any{jwkWith(k.rsaJWK, "use", []string{"sig"}), k.ecJWK}, es256: true},
 		{name: "RSA key for encryption and EC key with one key ID", keys: []any{jwkWith(jwkWith(k.rsaJWK, "use", "enc"), "kid", "shared"), jwkWith(k.ecJWK, "kid", "shared")}, rsaKid: "shared", ecKid: "shared", es256: true},
 		{name: "EC key for ES384", keys: []any{k.rsaJWK, jwkWith(k.ecJWK, "alg", "ES384")}, rs256: true},
 		{name: "EC key for RS256", keys: []any{k.rsaJWK, jwkWith(k.ecJWK, "alg", "RS256")}, rs256: true},
 		{name: "EC key for encryption", keys: []any{k.rsaJWK, jwkWith(k.ecJWK, "use", "enc")}, rs256: true},
 		{name: "EC key with an empty alg", keys: []any{k.rsaJWK, jwkWith(k.ecJWK, "alg", "")}, rs256: true},
 		{name: "EC key with an empty use", keys: []any{k.rsaJWK, jwkWith(k.ecJWK, "use", "")}, rs256: true},
+		{name: "EC key with a null alg", keys: []any{k.rsaJWK, jwkWith(k.ecJWK, "alg", nil)}, rs256: true},
+		{name: "EC key with a null use", keys: []any{k.rsaJWK, jwkWith(k.ecJWK, "use", nil)}, rs256: true},
+		{name: "EC key with alg that is not a string", keys: []any{k.rsaJWK, jwkWith(k.ecJWK, "alg", []string{"ES256"})}, rs256: true},
+		{name: "EC key with use that is not a string", keys: []any{k.rsaJWK, jwkWith(k.ecJWK, "use", []string{"sig"})}, rs256: true},
 		{name: "RSA key and EC key for encryption with one key ID", keys: []any{jwkWith(k.rsaJWK, "kid", "shared"), jwkWith(jwkWith(k.ecJWK, "use", "enc"), "kid", "shared")}, rsaKid: "shared", ecKid: "shared", rs256: true},
 		{name: "EC key with the P-384 curve name", keys: []any{k.rsaJWK, jwkWith(k.ecJWK, "crv", "P-384")}, rs256: true},
 		{name: "EC key without a curve name", keys: []any{k.rsaJWK, jwkWithout(k.ecJWK, "crv")}, rs256: true},
@@ -910,6 +927,90 @@ func TestSessionJWTDuplicateP256KeyID(t *testing.T) {
 		requireSessionToken(t, client, signSessionJWTECDSA(t, second, sessionTestHeader("ES256", kid), claims), false)
 	}
 	require.Equal(t, int32(1), requests.Load(), "an ambiguous kid must not cause a second JWKS request during the cooldown")
+}
+
+// A member with the JSON value null is a member, and null is not the value
+// that the verifier needs. Thus a key with a null alg or a null use is not
+// usable. It must not change the result for a usable key with the same type
+// and key ID, in each key order.
+func TestSessionJWTNullKeyMemberWithSharedKeyID(t *testing.T) {
+	k := newSessionTestKeys(t)
+	otherRSA := sessionTestKey(t)
+	otherEC, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	claims := sessionTestClaims()
+	rs256 := signSessionJWT(t, k.rsa, sessionTestHeader("RS256", "rsa-key"), claims)
+	es256 := signSessionJWTECDSA(t, k.ec, sessionTestHeader("ES256", "ec-key"), claims)
+	// The keys with the null member signed these two tokens.
+	otherRS256 := signSessionJWT(t, otherRSA, sessionTestHeader("RS256", "rsa-key"), claims)
+	otherES256 := signSessionJWTECDSA(t, otherEC, sessionTestHeader("ES256", "ec-key"), claims)
+	for _, member := range []string{"alg", "use"} {
+		nullRSA := jwkWith(jwkWith(sessionTestJWK(t, otherRSA), "kid", "rsa-key"), member, nil)
+		nullEC := jwkWith(sessionTestECJWK(t, "ec-key", otherEC), member, nil)
+		for _, tt := range []struct {
+			name string
+			keys []any
+		}{
+			{"P-256 key with a null " + member + " after the usable key", []any{k.rsaJWK, k.ecJWK, nullEC}},
+			{"P-256 key with a null " + member + " before the usable key", []any{nullEC, k.ecJWK, k.rsaJWK}},
+			{"RSA key with a null " + member + " after the usable key", []any{k.ecJWK, k.rsaJWK, nullRSA}},
+			{"RSA key with a null " + member + " before the usable key", []any{nullRSA, k.rsaJWK, k.ecJWK}},
+		} {
+			t.Run(tt.name, func(t *testing.T) {
+				client, requests := uniqueSessionTestClient(t, tt.keys...)
+				requireSessionToken(t, client, rs256, true)
+				requireSessionToken(t, client, es256, true)
+				requireSessionToken(t, client, otherRS256, false)
+				requireSessionToken(t, client, otherES256, false)
+				require.Equal(t, int32(1), requests.Load(), "the tokens must use one cached key set")
+			})
+		}
+	}
+}
+
+// A JSON object can have one member name two times. Each occurrence of alg and
+// each occurrence of use must be a JSON string. Thus a key is not usable if
+// the first occurrence is a number or null, also when the last occurrence has
+// the correct value. Such a key verifies no token. It must not change the
+// result for a usable key with the same type and key ID, in each key order.
+func TestSessionJWTRepeatedKeyMember(t *testing.T) {
+	k := newSessionTestKeys(t)
+	otherRSA := sessionTestKey(t)
+	otherEC, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	otherRSAJWK, otherECJWK := sessionTestJWK(t, otherRSA), sessionTestECJWK(t, "ec-key", otherEC)
+	claims := sessionTestClaims()
+	rs256 := signSessionJWT(t, k.rsa, sessionTestHeader("RS256", "rsa-key"), claims)
+	es256 := signSessionJWTECDSA(t, k.ec, sessionTestHeader("ES256", "ec-key"), claims)
+	// The keys with the repeated member signed these tokens.
+	otherTokens := []string{
+		signSessionJWT(t, otherRSA, sessionTestHeader("RS256", "rsa-key"), claims),
+		signSessionJWT(t, otherRSA, sessionTestHeader("RS256", "other-rsa-key"), claims),
+		signSessionJWTECDSA(t, otherEC, sessionTestHeader("ES256", "ec-key"), claims),
+		signSessionJWTECDSA(t, otherEC, sessionTestHeader("ES256", "other-ec-key"), claims),
+	}
+	for _, member := range []string{"alg", "use"} {
+		for _, first := range []string{"7", "null"} {
+			t.Run(fmt.Sprintf("%s %s, then the correct %s", member, first, member), func(t *testing.T) {
+				repeated := func(jwk map[string]any, kid string) json.RawMessage {
+					return jwkWithRepeatedMember(t, jwkWith(jwk, "kid", kid), member, first)
+				}
+				// Such a key is before and after the usable key with the same key
+				// ID. The last two keys have a key ID that no usable key has.
+				sharedRSA, sharedEC := repeated(otherRSAJWK, "rsa-key"), repeated(otherECJWK, "ec-key")
+				client, requests := uniqueSessionTestClient(t,
+					sharedRSA, sharedEC, k.rsaJWK, k.ecJWK, sharedRSA, sharedEC,
+					repeated(otherRSAJWK, "other-rsa-key"), repeated(otherECJWK, "other-ec-key"),
+				)
+				requireSessionToken(t, client, rs256, true)
+				requireSessionToken(t, client, es256, true)
+				for _, token := range otherTokens {
+					requireSessionToken(t, client, token, false)
+				}
+				require.Equal(t, int32(1), requests.Load(), "the tokens must use one cached key set")
+			})
+		}
+	}
 }
 
 // The allow-list is RS256 and ES256, and each algorithm verifies only with a
