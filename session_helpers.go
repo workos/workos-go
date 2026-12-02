@@ -90,7 +90,8 @@ func NewSession(client *Client, sessionData string, cookiePassword string, opts 
 }
 
 // Authenticate unseals the session cookie and verifies the access token's RS256
-// signature and claims against the configured client's JWKS before trusting it.
+// or ES256 signature and claims against the configured client's JWKS before
+// trusting it. A token with any other signature algorithm is not valid.
 // Uncached JWKS requests have a five-second timeout. Use AuthenticateContext to
 // additionally control cancellation with a context.
 //
