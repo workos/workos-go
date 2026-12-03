@@ -1,5 +1,27 @@
 # Changelog
 
+## [10.9.0](https://github.com/workos/workos-go/compare/v10.8.0...v10.9.0) (2026-12-03)
+
+
+### Features
+
+* **agents:** Add endpoint `GET /agents/registrations` ([#655](https://github.com/workos/workos-go/issues/655)) ([ee4116a](https://github.com/workos/workos-go/commit/ee4116acc04852666c9ce60bde2dc0d1eb68bab3))
+* **connect:** Add Connect API surface ([#655](https://github.com/workos/workos-go/issues/655)) ([ee4116a](https://github.com/workos/workos-go/commit/ee4116acc04852666c9ce60bde2dc0d1eb68bab3))
+* **directory_sync:** Change directory sync API surface ([#652](https://github.com/workos/workos-go/issues/652)) ([6481664](https://github.com/workos/workos-go/commit/6481664e1e2a101bea929a576c7266b06159cc92))
+* **organizations:** Add organization API surface ([#655](https://github.com/workos/workos-go/issues/655)) ([ee4116a](https://github.com/workos/workos-go/commit/ee4116acc04852666c9ce60bde2dc0d1eb68bab3))
+* **sso:** Add SSO API surface ([#652](https://github.com/workos/workos-go/issues/652)) ([6481664](https://github.com/workos/workos-go/commit/6481664e1e2a101bea929a576c7266b06159cc92))
+* **user_management:** Add user management API surface ([#655](https://github.com/workos/workos-go/issues/655)) ([ee4116a](https://github.com/workos/workos-go/commit/ee4116acc04852666c9ce60bde2dc0d1eb68bab3))
+* **webhooks:** Add webhook API surface ([#652](https://github.com/workos/workos-go/issues/652)) ([6481664](https://github.com/workos/workos-go/commit/6481664e1e2a101bea929a576c7266b06159cc92))
+
+
+### Bug Fixes
+
+* clear before cursor when advancing pagination ([#654](https://github.com/workos/workos-go/issues/654)) ([af0f170](https://github.com/workos/workos-go/commit/af0f170d2d84652446a55253c67be3887704732f))
+* **connect:** Change errors for endpoint `POST /authkit/oauth2/complete` ([#655](https://github.com/workos/workos-go/issues/655)) ([ee4116a](https://github.com/workos/workos-go/commit/ee4116acc04852666c9ce60bde2dc0d1eb68bab3))
+* **events:** Updated model `EventSchema` ([#652](https://github.com/workos/workos-go/issues/652)) ([6481664](https://github.com/workos/workos-go/commit/6481664e1e2a101bea929a576c7266b06159cc92))
+* **session:** accept ES256 access tokens and ignore unknown JWKS keys ([#656](https://github.com/workos/workos-go/issues/656)) ([633a03a](https://github.com/workos/workos-go/commit/633a03af4f96111732b844d5dca7d2e35149686e))
+* **user_management:** Change errors for endpoint `POST /user_management/authenticate` ([#655](https://github.com/workos/workos-go/issues/655)) ([ee4116a](https://github.com/workos/workos-go/commit/ee4116acc04852666c9ce60bde2dc0d1eb68bab3))
+
 ## [10.8.0](https://github.com/workos/workos-go/compare/v10.7.0...v10.8.0) (2026-11-13)
 
 ### Bug Fixes
