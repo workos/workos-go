@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 )
 
@@ -72,6 +73,13 @@ var uniqueCacheTestClients atomic.Int32
 // server.
 func uniqueCacheTestClientID() string {
 	return fmt.Sprintf("cache-test-%d", uniqueCacheTestClients.Add(1))
+}
+
+// usableSessionKey reports whether exactly one key in keys fits a token with
+// the algorithm alg.
+func usableSessionKey(keys *sessionSigningKeys, alg string) bool {
+	_, count := keys.keyFor(jwt.GetSigningMethod(alg), alg)
+	return count == 1
 }
 
 func ageSessionJWKS(client *Client, age time.Duration) {
@@ -324,10 +332,11 @@ func TestSessionJWKSRejectsInvalidKeyMetadata(t *testing.T) {
 	}
 }
 
-// The same rules apply to an EC key, with one exception. Only a valid P-256
-// key for ES256 is usable. A key that is not usable is an unknown key, not a
-// fetch failure. The exception is a key ID that two P-256 keys have: the two
-// keys are not usable, but the key set stays available.
+// The same rules apply to an EC key, with one exception. A key is usable only
+// if its point is valid for its curve. If the key has an alg member, that
+// member must be an algorithm for the curve. A key that is not usable is an
+// unknown key, not a fetch failure. The exception is a key ID that two P-256
+// keys have: the two keys are not usable, but the key set stays available.
 func TestSessionJWKSRejectsInvalidECKeyMetadata(t *testing.T) {
 	valid := cacheTestECJWK(t, "key")
 	x, err := base64.RawURLEncoding.DecodeString(valid.X)
@@ -350,6 +359,9 @@ func TestSessionJWKSRejectsInvalidECKeyMetadata(t *testing.T) {
 		{"coordinate encoding", func(k *cacheTestKey) { k.X = "!" }},
 		{"short coordinate", func(k *cacheTestKey) { k.X = encode(x[1:]) }},
 		{"long coordinate", func(k *cacheTestKey) { k.Y = encode(append([]byte{0}, y...)) }},
+		// The two coordinates together have the correct size, and their bytes
+		// in sequence are the valid point.
+		{"last byte of x moved to y", func(k *cacheTestKey) { k.X, k.Y = encode(x[:31]), encode(append([]byte{x[31]}, y...)) }},
 		{"point not on the curve", func(k *cacheTestKey) {
 			moved := append([]byte(nil), y...)
 			moved[31] ^= 1
@@ -386,6 +398,52 @@ func TestSessionJWKSRejectsInvalidECKeyMetadata(t *testing.T) {
 	})
 }
 
+// The verifier does four checks on the exponent of an RSA key. Each key here
+// has an exponent that fails one check and passes each other check. Such a key
+// is an unknown key. All keys are in one key set, thus the test uses only one
+// entry of the JWKS cache.
+func TestSessionJWKSRejectsInvalidRSAExponent(t *testing.T) {
+	valid := cacheTestJWK(t, "valid")
+	exponents := []struct {
+		kid   string
+		value []byte
+	}{
+		// The smallest exponent is 3.
+		{"exponent of 1", []byte{1}},
+		// The value is 65536.
+		{"even exponent", []byte{1, 0, 0}},
+		// The value is 2147483649. The largest exponent is 2147483647.
+		{"exponent of 32 bits", []byte{0x80, 0, 0, 1}},
+		// The largest size is 4 bytes. The last 8 bytes have the value 65537,
+		// which is the exponent of the valid key.
+		{"exponent of 9 bytes", []byte{1, 0, 0, 0, 0, 0, 1, 0, 1}},
+	}
+	keys := []*cacheTestKey{valid}
+	for _, tc := range exponents {
+		jwk := *valid
+		jwk.Kid, jwk.E = tc.kid, base64.RawURLEncoding.EncodeToString(tc.value)
+		keys = append(keys, &jwk)
+	}
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		_ = json.NewEncoder(w).Encode(cacheTestKeySet{Keys: keys})
+	}))
+	defer server.Close()
+	client := NewClient("sk_test", WithBaseURL(server.URL), WithClientID(uniqueCacheTestClientID()))
+	ctx := context.Background()
+	_, err := client.sessionVerificationKey(ctx, valid.Kid)
+	require.NoError(t, err, "the key with the exponent 65537 must be usable")
+	for _, tc := range exponents {
+		t.Run(tc.kid, func(t *testing.T) {
+			_, err := client.sessionVerificationKey(ctx, tc.kid)
+			require.ErrorContains(t, err, "unknown JWT signing key")
+			require.NotErrorIs(t, err, ErrSigningKeyUnavailable)
+		})
+	}
+	require.Equal(t, int32(1), requests.Load(), "all keys must come from one cached key set")
+}
+
 // Two usable P-256 keys with one key ID are ambiguous, and the verifier uses
 // neither key. All other keys stay usable, also an RSA key with the same key
 // ID. A third key with the key ID does not become the key for that ID.
@@ -414,17 +472,17 @@ func TestSessionJWKSDuplicateP256KeyIDKeepsOtherKeys(t *testing.T) {
 			ctx := context.Background()
 			keys, err := client.sessionVerificationKey(ctx, rsaKey.Kid)
 			require.NoError(t, err)
-			require.NotNil(t, keys.rs256)
+			require.True(t, usableSessionKey(keys, "RS256"))
 			keys, err = client.sessionVerificationKey(ctx, ecKey.Kid)
 			require.NoError(t, err)
-			require.NotNil(t, keys.es256)
+			require.True(t, usableSessionKey(keys, "ES256"))
 			_, err = client.sessionVerificationKey(ctx, "dup")
 			require.ErrorContains(t, err, "unknown JWT signing key")
 			require.NotErrorIs(t, err, ErrSigningKeyUnavailable)
 			keys, err = client.sessionVerificationKey(ctx, "shared")
 			require.NoError(t, err)
-			require.NotNil(t, keys.rs256, "the RSA key must stay usable")
-			require.Nil(t, keys.es256, "an ambiguous P-256 key must not be usable")
+			require.True(t, usableSessionKey(keys, "RS256"), "the RSA key must stay usable")
+			require.False(t, usableSessionKey(keys, "ES256"), "an ambiguous P-256 key must not be usable")
 			require.Equal(t, int32(1), requests.Load(), "an ambiguous kid must respect the refresh cooldown")
 		})
 	}

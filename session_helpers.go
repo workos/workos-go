@@ -89,9 +89,20 @@ func NewSession(client *Client, sessionData string, cookiePassword string, opts 
 	return s
 }
 
-// Authenticate unseals the session cookie and verifies the access token's RS256
-// or ES256 signature and claims against the configured client's JWKS before
-// trusting it. A token with any other signature algorithm is not valid.
+// Authenticate unseals the session cookie. It verifies the signature and the
+// claims of the access token against the JWKS of the configured client before
+// it trusts the token.
+//
+// The SDK has no list of signature algorithms. A token is valid only if the
+// JWKS has a public key for the key ID of the token. The JWT library,
+// github.com/golang-jwt/jwt/v5, must verify the signature with that key. If
+// the key has an alg member, the token must use that algorithm. An unsigned
+// token and a token with a MAC algorithm are never valid.
+//
+// The JWT library has one list of signing methods for the process. If the
+// application or one of its packages replaces a method of the library, a token
+// with that algorithm is not valid.
+//
 // Uncached JWKS requests have a five-second timeout. Use AuthenticateContext to
 // additionally control cancellation with a context.
 //

@@ -3,6 +3,7 @@
 package workos_test
 
 import (
+	"bytes"
 	"context"
 	"crypto"
 	"crypto/ecdsa"
@@ -18,6 +19,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"hash"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -27,6 +29,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 	"github.com/workos/workos-go/v10"
 )
@@ -714,8 +717,9 @@ func sessionTestECJWK(t *testing.T, kid string, key *ecdsa.PrivateKey) map[strin
 	point := public.Bytes() // 0x04, then X and Y
 	size := (len(point) - 1) / 2
 	curve := key.Curve.Params()
+	alg := map[int]string{256: "ES256", 384: "ES384", 521: "ES512"}[curve.BitSize]
 	return map[string]any{
-		"kid": kid, "kty": "EC", "crv": curve.Name, "alg": fmt.Sprintf("ES%d", curve.BitSize), "use": "sig",
+		"kid": kid, "kty": "EC", "crv": curve.Name, "alg": alg, "use": "sig",
 		"x": base64.RawURLEncoding.EncodeToString(point[1 : 1+size]),
 		"y": base64.RawURLEncoding.EncodeToString(point[1+size:]),
 	}
@@ -774,6 +778,74 @@ func signSessionJWTECDSA(t *testing.T, key *ecdsa.PrivateKey, header, claims any
 
 func sessionTokenWithSignature(input string, signature []byte) string {
 	return input + "." + base64.RawURLEncoding.EncodeToString(signature)
+}
+
+// sessionTestDigest returns the hash function of the algorithm alg and the
+// hash of input. The last three characters of alg give the hash size.
+func sessionTestDigest(t *testing.T, alg, input string) (crypto.Hash, []byte) {
+	t.Helper()
+	switch alg[len(alg)-3:] {
+	case "256":
+		digest := sha256.Sum256([]byte(input))
+		return crypto.SHA256, digest[:]
+	case "384":
+		digest := sha512.Sum384([]byte(input))
+		return crypto.SHA384, digest[:]
+	case "512":
+		digest := sha512.Sum512([]byte(input))
+		return crypto.SHA512, digest[:]
+	}
+	t.Fatalf("no hash function for the algorithm %q", alg)
+	return 0, nil
+}
+
+// signSessionToken signs a token with the private key. The alg member of the
+// header selects the hash function, and for an RSA key also the signature
+// scheme. An ECDSA signature has the size of the curve of the key.
+func signSessionToken(t *testing.T, key crypto.Signer, header map[string]any, claims any) string {
+	t.Helper()
+	alg := header["alg"].(string)
+	input := sessionSigningInput(t, header, claims)
+	var signature []byte
+	switch key := key.(type) {
+	case ed25519.PrivateKey:
+		signature = ed25519.Sign(key, []byte(input))
+	case *ecdsa.PrivateKey:
+		_, digest := sessionTestDigest(t, alg, input)
+		signature = ecdsaSessionSignature(t, key, digest)
+	case *rsa.PrivateKey:
+		hash, digest := sessionTestDigest(t, alg, input)
+		var err error
+		if strings.HasPrefix(alg, "PS") {
+			signature, err = rsa.SignPSS(rand.Reader, key, hash, digest, &rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthEqualsHash})
+		} else {
+			signature, err = rsa.SignPKCS1v15(rand.Reader, key, hash, digest)
+		}
+		require.NoError(t, err)
+	default:
+		t.Fatalf("no signature function for the key type %T", key)
+	}
+	return sessionTokenWithSignature(input, signature)
+}
+
+// sessionTestRSAJWK returns the public JWK of an RSA key with the key ID kid.
+// If alg is nil, the JWK has no alg member.
+func sessionTestRSAJWK(t *testing.T, kid string, key *rsa.PrivateKey, alg any) map[string]any {
+	t.Helper()
+	jwk := jwkWith(sessionTestJWK(t, key), "kid", kid)
+	if alg == nil {
+		return jwkWithout(jwk, "alg")
+	}
+	return jwkWith(jwk, "alg", alg)
+}
+
+// sessionTestOKPJWK returns the public JWK of an Ed25519 key. Its alg member
+// is EdDSA.
+func sessionTestOKPJWK(kid string, key ed25519.PrivateKey) map[string]any {
+	return map[string]any{
+		"kid": kid, "kty": "OKP", "crv": "Ed25519", "alg": "EdDSA", "use": "sig",
+		"x": base64.RawURLEncoding.EncodeToString(key.Public().(ed25519.PublicKey)),
+	}
 }
 
 func sessionTestHeader(alg, kid string) map[string]any {
@@ -1013,14 +1085,24 @@ func TestSessionJWTRepeatedKeyMember(t *testing.T) {
 	}
 }
 
-// The allow-list is RS256 and ES256, and each algorithm verifies only with a
-// key of its type. Each token here must give invalid_jwt and no error.
+// The SDK has no list of algorithms. An algorithm verifies only with a key of
+// its type, and only if the alg member of the key is absent or is the
+// algorithm. Each token in the list of cases must give invalid_jwt and no
+// error.
 func TestSessionJWTAlgorithmConfusion(t *testing.T) {
 	k := newSessionTestKeys(t)
 	client, requests := uniqueSessionTestClient(t, k.rsaJWK, k.ecJWK, k.p384JWK, k.okpJWK, k.akpJWK, k.unknownJWK)
 	claims := sessionTestClaims()
 	requireSessionToken(t, client, signSessionJWT(t, k.rsa, sessionTestHeader("RS256", "rsa-key"), claims), true)
 	requireSessionToken(t, client, signSessionJWTECDSA(t, k.ec, sessionTestHeader("ES256", "ec-key"), claims), true)
+	// A good signature from a published key of a different type. The JWT
+	// library has the algorithm and the key fits it, thus the token is valid.
+	t.Run("ES384 token from the P-384 key", func(t *testing.T) {
+		requireSessionToken(t, client, signSessionToken(t, k.p384, sessionTestHeader("ES384", "p384-key"), claims), true)
+	})
+	t.Run("EdDSA token from the OKP key", func(t *testing.T) {
+		requireSessionToken(t, client, signSessionToken(t, k.okp, sessionTestHeader("EdDSA", "okp-key"), claims), true)
+	})
 
 	rsaSignature := func(input string) []byte {
 		digest := sha256.Sum256([]byte(input))
@@ -1084,12 +1166,8 @@ func TestSessionJWTAlgorithmConfusion(t *testing.T) {
 	}
 	add("none without a kid", sessionSigningInput(t, map[string]any{"alg": "none"}, claims)+".")
 
-	// A good signature from a published key, with an algorithm that is not in the allow-list.
-	input = sessionSigningInput(t, sessionTestHeader("ES384", "p384-key"), claims)
-	digest384 := sha512.Sum384([]byte(input))
-	add("ES384 token from the P-384 key", sessionTokenWithSignature(input, ecdsaSessionSignature(t, k.p384, digest384[:])))
-	input = sessionSigningInput(t, sessionTestHeader("EdDSA", "okp-key"), claims)
-	add("EdDSA token from the OKP key", sessionTokenWithSignature(input, ed25519.Sign(k.okp, []byte(input))))
+	// A good signature from a published key. The algorithm of the token is
+	// not the alg member of the key, which is RS256.
 	input = sessionSigningInput(t, sessionTestHeader("PS256", "rsa-key"), claims)
 	digest = sha256.Sum256([]byte(input))
 	pss, err := rsa.SignPSS(rand.Reader, k.rsa, crypto.SHA256, digest[:], nil)
@@ -1265,4 +1343,650 @@ func TestSessionJWTES256KeyWithLeadingZeroCoordinate(t *testing.T) {
 			requireSessionToken(t, client, token, true)
 		})
 	}
+}
+
+// The SDK has no list of signature algorithms. A token is valid if the JWT
+// library has its algorithm and the key set has one key that fits it. Each
+// algorithm here verifies with a key that has no alg member and with a key
+// whose alg member is the algorithm. The SDK source code names none of these
+// algorithms.
+func TestSessionJWTAlgorithms(t *testing.T) {
+	newRSA := func(bits int) *rsa.PrivateKey {
+		key, err := rsa.GenerateKey(rand.Reader, bits)
+		require.NoError(t, err)
+		return key
+	}
+	newEC := func(curve elliptic.Curve) *ecdsa.PrivateKey {
+		key, err := ecdsa.GenerateKey(curve, rand.Reader)
+		require.NoError(t, err)
+		return key
+	}
+	rsa2048, rsa3072, rsa4096 := newRSA(2048), newRSA(3072), newRSA(4096)
+	p256, p384, p521 := newEC(elliptic.P256()), newEC(elliptic.P384()), newEC(elliptic.P521())
+	_, okp, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	_, otherOKP, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+
+	keys := []any{
+		sessionTestRSAJWK(t, "rsa-2048", rsa2048, "RS256"), sessionTestRSAJWK(t, "rsa-3072", rsa3072, "RS256"),
+		sessionTestRSAJWK(t, "rsa-4096", rsa4096, "RS256"), sessionTestRSAJWK(t, "rsa-no-alg", rsa2048, nil),
+		sessionTestECJWK(t, "p256", p256), jwkWithout(sessionTestECJWK(t, "p256-no-alg", p256), "alg"),
+		sessionTestECJWK(t, "p384", p384), jwkWithout(sessionTestECJWK(t, "p384-no-alg", p384), "alg"),
+		sessionTestECJWK(t, "p521", p521), jwkWithout(sessionTestECJWK(t, "p521-no-alg", p521), "alg"),
+		sessionTestOKPJWK("okp", okp), jwkWithout(sessionTestOKPJWK("okp-no-alg", okp), "alg"),
+		// One key of each type with one key ID and no alg member. The type of
+		// the key, and for an EC key its curve, selects the key for a token.
+		sessionTestRSAJWK(t, "shared", rsa2048, nil), jwkWithout(sessionTestECJWK(t, "shared", p256), "alg"),
+		jwkWithout(sessionTestECJWK(t, "shared", p384), "alg"), jwkWithout(sessionTestECJWK(t, "shared", p521), "alg"),
+		jwkWithout(sessionTestOKPJWK("shared", okp), "alg"),
+	}
+	rsaAlgorithms := []string{"RS256", "RS384", "RS512", "PS256", "PS384", "PS512"}
+	for _, alg := range rsaAlgorithms[1:] {
+		keys = append(keys, sessionTestRSAJWK(t, "rsa-"+alg, rsa2048, alg))
+	}
+	client, requests := uniqueSessionTestClient(t, keys...)
+	claims := sessionTestClaims()
+
+	type tokenCase struct{ name, token string }
+	var accepted, rejected []tokenCase
+	accept := func(alg, kid string, key crypto.Signer) {
+		accepted = append(accepted, tokenCase{alg + " with the key " + kid, signSessionToken(t, key, sessionTestHeader(alg, kid), claims)})
+	}
+	reject := func(name, token string) { rejected = append(rejected, tokenCase{name, token}) }
+
+	accept("RS256", "rsa-2048", rsa2048)
+	accept("RS256", "rsa-3072", rsa3072)
+	accept("RS256", "rsa-4096", rsa4096)
+	for _, alg := range rsaAlgorithms {
+		accept(alg, "rsa-no-alg", rsa2048)
+		accept(alg, "shared", rsa2048)
+	}
+	for _, alg := range rsaAlgorithms[1:] {
+		accept(alg, "rsa-"+alg, rsa2048)
+	}
+	for _, kid := range []string{"p256", "p256-no-alg", "shared"} {
+		accept("ES256", kid, p256)
+	}
+	for _, kid := range []string{"p384", "p384-no-alg", "shared"} {
+		accept("ES384", kid, p384)
+	}
+	for _, kid := range []string{"p521", "p521-no-alg", "shared"} {
+		accept("ES512", kid, p521)
+	}
+	for _, kid := range []string{"okp", "okp-no-alg", "shared"} {
+		accept("EdDSA", kid, okp)
+	}
+	// The JWT library accepts each salt length of an RSASSA-PSS signature,
+	// and the SDK adds no check. A salt of 20 bytes is not the hash size. The
+	// value rsa.PSSSaltLengthAuto gives the largest salt.
+	for _, salt := range []int{20, rsa.PSSSaltLengthAuto} {
+		input := sessionSigningInput(t, sessionTestHeader("PS256", "rsa-no-alg"), claims)
+		hash, digest := sessionTestDigest(t, "PS256", input)
+		signature, err := rsa.SignPSS(rand.Reader, rsa2048, hash, digest, &rsa.PSSOptions{SaltLength: salt})
+		require.NoError(t, err)
+		accepted = append(accepted, tokenCase{fmt.Sprintf("PS256 with the salt length option %d", salt), sessionTokenWithSignature(input, signature)})
+	}
+
+	// The algorithm of the token does not fit the type of the key.
+	reject("RS256 token for the P-256 key", signSessionToken(t, rsa2048, sessionTestHeader("RS256", "p256-no-alg"), claims))
+	reject("PS256 token for the P-384 key", signSessionToken(t, rsa2048, sessionTestHeader("PS256", "p384-no-alg"), claims))
+	reject("RS256 token for the Ed25519 key", signSessionToken(t, rsa2048, sessionTestHeader("RS256", "okp-no-alg"), claims))
+	reject("ES256 token for the RSA key", signSessionToken(t, p256, sessionTestHeader("ES256", "rsa-no-alg"), claims))
+	reject("ES256 token for the Ed25519 key", signSessionToken(t, p256, sessionTestHeader("ES256", "okp-no-alg"), claims))
+	reject("EdDSA token for the RSA key", signSessionToken(t, okp, sessionTestHeader("EdDSA", "rsa-no-alg"), claims))
+	reject("EdDSA token for the P-256 key", signSessionToken(t, okp, sessionTestHeader("EdDSA", "p256-no-alg"), claims))
+
+	// The curve of the key is not the curve of the algorithm. The JWT library
+	// does not compare the two curves. It verifies a signature from a smaller
+	// curve if zero bytes fill r and s to the size of the algorithm. The SDK
+	// must reject each such token.
+	padded := func(alg string, size int, key *ecdsa.PrivateKey, kid string) string {
+		input := sessionSigningInput(t, sessionTestHeader(alg, kid), claims)
+		_, digest := sessionTestDigest(t, alg, input)
+		signature := ecdsaSessionSignature(t, key, digest)
+		half := len(signature) / 2
+		fill := make([]byte, size-half)
+		return sessionTokenWithSignature(input, bytes.Join([][]byte{fill, signature[:half], fill, signature[half:]}, nil))
+	}
+	reject("ES384 token from the P-256 key", padded("ES384", 48, p256, "p256-no-alg"))
+	reject("ES512 token from the P-256 key", padded("ES512", 66, p256, "p256-no-alg"))
+	reject("ES512 token from the P-384 key", padded("ES512", 66, p384, "p384-no-alg"))
+	reject("ES256 token from the P-384 key", signSessionToken(t, p384, sessionTestHeader("ES256", "p384-no-alg"), claims))
+	reject("ES384 token from the P-521 key", signSessionToken(t, p521, sessionTestHeader("ES384", "p521-no-alg"), claims))
+
+	// The alg member of the key is not the algorithm of the token. The
+	// signature is good for the key and for the algorithm of the token.
+	reject("RS384 token for the key with alg RS256", signSessionToken(t, rsa3072, sessionTestHeader("RS384", "rsa-3072"), claims))
+	reject("PS256 token for the key with alg RS256", signSessionToken(t, rsa2048, sessionTestHeader("PS256", "rsa-2048"), claims))
+	reject("RS256 token for the key with alg PS256", signSessionToken(t, rsa2048, sessionTestHeader("RS256", "rsa-PS256"), claims))
+	reject("PS512 token for the key with alg PS256", signSessionToken(t, rsa2048, sessionTestHeader("PS512", "rsa-PS256"), claims))
+	reject("RS512 token for the key with alg RS384", signSessionToken(t, rsa2048, sessionTestHeader("RS512", "rsa-RS384"), claims))
+
+	// An ECDSA signature is r then s, each with the full size of the curve.
+	// An EdDSA signature has 64 bytes.
+	for _, tt := range []struct {
+		alg, kid string
+		key      *ecdsa.PrivateKey
+	}{{"ES384", "p384", p384}, {"ES512", "p521", p521}} {
+		input := sessionSigningInput(t, sessionTestHeader(tt.alg, tt.kid), claims)
+		_, digest := sessionTestDigest(t, tt.alg, input)
+		signature := ecdsaSessionSignature(t, tt.key, digest)
+		half := len(signature) / 2
+		der, err := ecdsa.SignASN1(rand.Reader, tt.key, digest)
+		require.NoError(t, err)
+		reject(tt.alg+" signature in DER", sessionTokenWithSignature(input, der))
+		reject(tt.alg+" signature with one byte less", sessionTokenWithSignature(input, signature[:len(signature)-1]))
+		reject(tt.alg+" signature with one byte more", sessionTokenWithSignature(input, append(append([]byte(nil), signature...), 0)))
+		reject(tt.alg+" signature with a zero byte before r and before s", sessionTokenWithSignature(input, bytes.Join([][]byte{{0}, signature[:half], {0}, signature[half:]}, nil)))
+		reject(tt.alg+" signature with r and s exchanged", sessionTokenWithSignature(input, bytes.Join([][]byte{signature[half:], signature[:half]}, nil)))
+	}
+	input := sessionSigningInput(t, sessionTestHeader("EdDSA", "okp"), claims)
+	signature := ed25519.Sign(okp, []byte(input))
+	reject("EdDSA signature of 63 bytes", sessionTokenWithSignature(input, signature[:63]))
+	reject("EdDSA signature of 65 bytes", sessionTokenWithSignature(input, append(append([]byte(nil), signature...), 0)))
+	reject("EdDSA signature from a different key", sessionTokenWithSignature(input, ed25519.Sign(otherOKP, []byte(input))))
+
+	for _, tt := range accepted {
+		t.Run(tt.name, func(t *testing.T) { requireSessionToken(t, client, tt.token, true) })
+	}
+	for _, tt := range rejected {
+		t.Run(tt.name, func(t *testing.T) { requireSessionToken(t, client, tt.token, false) })
+	}
+	require.Equal(t, int32(1), requests.Load(), "all tokens must use one cached key set")
+}
+
+// An unsigned token and a MAC token are never valid, because the SDK gives
+// the JWT library public keys only. The SDK rejects such a token before a
+// JWKS request. The same applies to a token with no kid and to a token with a
+// crit header member. It also applies to a token with an algorithm that the
+// JWT library does not have. The results stay the same when the key set is in
+// the cache. The key set has oct entries with the key ID of the tokens.
+func TestSessionJWTUnsignedAndMACTokens(t *testing.T) {
+	key := sessionTestKey(t)
+	der, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	require.NoError(t, err)
+	modulus := base64.RawURLEncoding.EncodeToString(key.N.Bytes())
+	secrets := []struct {
+		name  string
+		value []byte
+	}{
+		{"RSA public key in PEM", pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})},
+		{"RSA public key in DER", der},
+		{"RSA modulus", key.N.Bytes()},
+		{"text of the n member", []byte(modulus)},
+	}
+	// Each secret is also the k member of an oct entry with the key ID of
+	// the tokens. The oct entries are before the RSA key.
+	var keys []any
+	for _, secret := range secrets {
+		keys = append(keys,
+			map[string]any{"kid": "rsa-key", "kty": "oct", "k": base64.RawURLEncoding.EncodeToString(secret.value)},
+			map[string]any{"kid": "rsa-key", "kty": "oct", "alg": "HS256", "use": "sig", "k": base64.RawURLEncoding.EncodeToString(secret.value)},
+		)
+	}
+	keys = append(keys, sessionTestRSAJWK(t, "rsa-key", key, nil))
+	client, requests := uniqueSessionTestClient(t, keys...)
+	claims := sessionTestClaims()
+
+	type tokenCase struct{ name, token string }
+	var tokens []tokenCase
+	add := func(name, token string) { tokens = append(tokens, tokenCase{name, token}) }
+	// Each letter case of the name none.
+	for i := 0; i < 16; i++ {
+		name := []byte("none")
+		for letter := range name {
+			if i&(1<<letter) != 0 {
+				name[letter] -= 'a' - 'A'
+			}
+		}
+		input := sessionSigningInput(t, sessionTestHeader(string(name), "rsa-key"), claims)
+		add(string(name)+" without a signature", input+".")
+		add(string(name)+" with an RSA signature", signSessionJWT(t, key, sessionTestHeader(string(name), "rsa-key"), claims))
+	}
+	for _, alg := range []struct {
+		name string
+		hash func() hash.Hash
+	}{{"HS256", sha256.New}, {"HS384", sha512.New384}, {"HS512", sha512.New}} {
+		for _, secret := range secrets {
+			input := sessionSigningInput(t, sessionTestHeader(alg.name, "rsa-key"), claims)
+			mac := hmac.New(alg.hash, secret.value)
+			mac.Write([]byte(input))
+			add(alg.name+" with the "+secret.name+" as the secret", sessionTokenWithSignature(input, mac.Sum(nil)))
+		}
+	}
+	add("RS256 token without a kid", signSessionJWT(t, key, map[string]any{"alg": "RS256"}, claims))
+	add("RS256 token with a crit header member", signSessionJWT(t, key, map[string]any{"alg": "RS256", "kid": "rsa-key", "crit": []string{"custom"}}, claims))
+	add("algorithm ES256K, which the JWT library does not have", signSessionJWT(t, key, sessionTestHeader("ES256K", "rsa-key"), claims))
+	add("algorithm FUTURE-1, which the JWT library does not have", signSessionJWT(t, key, sessionTestHeader("FUTURE-1", "rsa-key"), claims))
+
+	check := func(t *testing.T) {
+		for _, tt := range tokens {
+			t.Run(tt.name, func(t *testing.T) { requireSessionToken(t, client, tt.token, false) })
+		}
+	}
+	t.Run("before a JWKS request", check)
+	require.Equal(t, int32(0), requests.Load(), "these tokens must not cause a JWKS request")
+	// The RSA key verifies a token, thus the key set is correct and is now in
+	// the cache.
+	requireSessionToken(t, client, signSessionJWT(t, key, sessionTestHeader("RS256", "rsa-key"), claims), true)
+	require.Equal(t, int32(1), requests.Load())
+	t.Run("with the key set in the cache", check)
+	require.Equal(t, int32(1), requests.Load())
+}
+
+// sessionTestMethod is a signing method whose type is not a method type of
+// the JWT library. An application can put such a method into the method list
+// of the library. The calls member counts the calls of Verify.
+type sessionTestMethod struct {
+	alg    string
+	verify func(input string, signature []byte, key any) error
+	calls  int
+}
+
+func (m *sessionTestMethod) Alg() string { return m.alg }
+
+func (m *sessionTestMethod) Verify(input string, signature []byte, key any) error {
+	m.calls++
+	return m.verify(input, signature, key)
+}
+
+// The tests do not call Sign.
+func (m *sessionTestMethod) Sign(string, any) ([]byte, error) { return nil, jwt.ErrInvalidKey }
+
+// The JWT library has one list of signing methods for the process. An
+// application can add a method to that list. It can also replace a method of
+// the library. The SDK knows the key type of a method only from the method
+// types of the JWT library. Thus it gives no key to a method of a different
+// type. A token with such a method gives invalid_jwt and no error, also when
+// the method accepts the signature.
+func TestSessionJWTApplicationMethodTypes(t *testing.T) {
+	rsaKey := sessionTestKey(t)
+	okpPublic, okp, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	// The keys have no alg member. Thus the alg member of a key rejects no
+	// token here. Only the type of the method can reject a token.
+	client, requests := uniqueSessionTestClient(t,
+		sessionTestRSAJWK(t, "rsa-key", rsaKey, nil), jwkWithout(sessionTestOKPJWK("okp-key", okp), "alg"),
+	)
+	claims := sessionTestClaims()
+	// The two keys verify tokens with the methods of the library, thus the
+	// key set is correct. It is now in the cache.
+	rs256 := signSessionToken(t, rsaKey, sessionTestHeader("RS256", "rsa-key"), claims)
+	requireSessionToken(t, client, rs256, true)
+	requireSessionToken(t, client, signSessionToken(t, okp, sessionTestHeader("EdDSA", "okp-key"), claims), true)
+
+	hs256 := func(secret []byte, input string) []byte {
+		mac := hmac.New(sha256.New, secret)
+		mac.Write([]byte(input))
+		return mac.Sum(nil)
+	}
+	// The JWT library does not have this name.
+	const newName = "APPLICATION-1"
+	newNameInput := sessionSigningInput(t, sessionTestHeader(newName, "rsa-key"), claims)
+	hs256Input := sessionSigningInput(t, sessionTestHeader("HS256", "okp-key"), claims)
+	for _, tt := range []struct {
+		name   string
+		method *sessionTestMethod
+		token  string
+	}{
+		{
+			"method with a new name that accepts each signature",
+			&sessionTestMethod{alg: newName, verify: func(string, []byte, any) error { return nil }},
+			sessionTokenWithSignature(newNameInput, []byte("not a signature")),
+		},
+		{
+			"HS256 method that takes an Ed25519 public key as the secret",
+			&sessionTestMethod{alg: "HS256", verify: func(input string, signature []byte, key any) error {
+				secret, ok := key.(ed25519.PublicKey)
+				if !ok || !hmac.Equal(signature, hs256(secret, input)) {
+					return jwt.ErrSignatureInvalid
+				}
+				return nil
+			}},
+			sessionTokenWithSignature(hs256Input, hs256(okpPublic, hs256Input)),
+		},
+		{
+			"RS256 method that calls the RS256 method of the library",
+			&sessionTestMethod{alg: "RS256", verify: jwt.SigningMethodRS256.Verify},
+			rs256,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			alg := tt.method.alg
+			library := jwt.GetSigningMethod(alg)
+			jwt.RegisterSigningMethod(alg, func() jwt.SigningMethod { return tt.method })
+			// The cleanup puts the method of the library back. The library has
+			// no function that removes a name. Thus the new name stays, and it
+			// gives no method, as an unknown name does.
+			t.Cleanup(func() { jwt.RegisterSigningMethod(alg, func() jwt.SigningMethod { return library }) })
+			require.Same(t, tt.method, jwt.GetSigningMethod(alg))
+			requireSessionToken(t, client, tt.token, false)
+			require.Zero(t, tt.method.calls, "the JWT library must not call a method that gets no key")
+		})
+	}
+	// Each method of the library is in its place again.
+	require.Nil(t, jwt.GetSigningMethod(newName))
+	require.Same(t, jwt.SigningMethodHS256, jwt.GetSigningMethod("HS256"))
+	require.Same(t, jwt.SigningMethodRS256, jwt.GetSigningMethod("RS256"))
+	requireSessionToken(t, client, rs256, true)
+	require.Equal(t, int32(1), requests.Load(), "all tokens must use one cached key set")
+}
+
+// A package can replace methods of the JWT library when an application
+// imports it. Each method here has the name of a method of the library. It
+// calls that method of the library. The SDK gets the key set while the method
+// is in the method list. A token with that algorithm gives invalid_jwt and no
+// error. The JWT library does not call the method. The alg member of the key
+// does not change this result. A token for a method of the library stays
+// valid.
+func TestSessionJWTReplacedLibraryMethods(t *testing.T) {
+	rsaKey := sessionTestKey(t)
+	p256, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	_, okp, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	claims := sessionTestClaims()
+	eddsa := signSessionToken(t, okp, sessionTestHeader("EdDSA", "okp-key"), claims)
+
+	// The P-256 key signs a token with the ES384 header. Zero bytes fill r and
+	// s to the size of the P-384 curve. The JWT library does not compare the
+	// curve of the key with the curve of the method.
+	es384Input := sessionSigningInput(t, sessionTestHeader("ES384", "ec-key"), claims)
+	_, digest := sessionTestDigest(t, "ES384", es384Input)
+	signature := ecdsaSessionSignature(t, p256, digest)
+	fill := make([]byte, 48-32)
+	es384 := sessionTokenWithSignature(es384Input, bytes.Join([][]byte{fill, signature[:32], fill, signature[32:]}, nil))
+
+	for _, tt := range []struct {
+		name, alg string
+		jwk       map[string]any
+		token     string
+	}{
+		{
+			"RS256 token for an RSA key with the alg member RS256", "RS256",
+			sessionTestRSAJWK(t, "rsa-key", rsaKey, "RS256"),
+			signSessionToken(t, rsaKey, sessionTestHeader("RS256", "rsa-key"), claims),
+		},
+		{
+			"RS256 token for an RSA key with no alg member", "RS256",
+			sessionTestRSAJWK(t, "rsa-key", rsaKey, nil),
+			signSessionToken(t, rsaKey, sessionTestHeader("RS256", "rsa-key"), claims),
+		},
+		{
+			"ES256 token for a P-256 key with the alg member ES256", "ES256",
+			sessionTestECJWK(t, "ec-key", p256),
+			signSessionToken(t, p256, sessionTestHeader("ES256", "ec-key"), claims),
+		},
+		{
+			"ES384 token from a P-256 key with the alg member ES384", "ES384",
+			jwkWith(sessionTestECJWK(t, "ec-key", p256), "alg", "ES384"),
+			es384,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			library := jwt.GetSigningMethod(tt.alg)
+			method := &sessionTestMethod{alg: tt.alg, verify: library.Verify}
+			jwt.RegisterSigningMethod(tt.alg, func() jwt.SigningMethod { return method })
+			t.Cleanup(func() { jwt.RegisterSigningMethod(tt.alg, func() jwt.SigningMethod { return library }) })
+			// The client is new. Thus its JWKS request comes after the change
+			// of the method list.
+			client, requests := uniqueSessionTestClient(t, tt.jwk, sessionTestOKPJWK("okp-key", okp))
+			requireSessionToken(t, client, tt.token, false)
+			require.Zero(t, method.calls, "the JWT library must not call a method that gets no key")
+			requireSessionToken(t, client, eddsa, true)
+			require.Equal(t, int32(1), requests.Load(), "the two tokens must use one cached key set")
+		})
+	}
+	// Each method of the library is in its place again.
+	require.Same(t, jwt.SigningMethodRS256, jwt.GetSigningMethod("RS256"))
+	require.Same(t, jwt.SigningMethodES256, jwt.GetSigningMethod("ES256"))
+	require.Same(t, jwt.SigningMethodES384, jwt.GetSigningMethod("ES384"))
+}
+
+// Two keys with one key ID are ambiguous for an algorithm that fits the two
+// keys. A token with that algorithm and that key ID gives invalid_jwt and no
+// error, also when one of the keys signed it. The key set stays usable, and
+// each other token authenticates. This includes a token with the same key ID
+// and an algorithm that fits only one of the keys.
+func TestSessionJWTDuplicateKeyIDs(t *testing.T) {
+	k := newSessionTestKeys(t)
+	first, second := sessionTestKey(t), sessionTestKey(t)
+	otherP384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	require.NoError(t, err)
+	_, otherOKP, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	client, requests := uniqueSessionTestClient(t,
+		k.rsaJWK, k.ecJWK,
+		// Two RSA keys with the same alg member.
+		sessionTestRSAJWK(t, "rsa-same-alg", first, "PS256"), sessionTestRSAJWK(t, "rsa-same-alg", second, "PS256"),
+		sessionTestRSAJWK(t, "rsa-same-alg-rs384", first, "RS384"), sessionTestRSAJWK(t, "rsa-same-alg-rs384", second, "RS384"),
+		// An RSA key with an alg member and an RSA key with no alg member.
+		sessionTestRSAJWK(t, "rsa-one-alg", first, "PS256"), sessionTestRSAJWK(t, "rsa-one-alg", second, nil),
+		// Two RSA keys with different alg members.
+		sessionTestRSAJWK(t, "rsa-two-algs", first, "RS384"), sessionTestRSAJWK(t, "rsa-two-algs", second, "RS256"),
+		// Two P-384 keys, and two Ed25519 keys.
+		jwkWithout(sessionTestECJWK(t, "p384-dup", k.p384), "alg"), sessionTestECJWK(t, "p384-dup", otherP384),
+		sessionTestOKPJWK("okp-dup", k.okp), sessionTestOKPJWK("okp-dup", otherOKP),
+		// A P-256 key and a P-384 key. No algorithm fits the two keys.
+		jwkWithout(sessionTestECJWK(t, "two-curves", k.ec), "alg"), jwkWithout(sessionTestECJWK(t, "two-curves", k.p384), "alg"),
+	)
+	claims := sessionTestClaims()
+	for _, tt := range []struct {
+		name          string
+		alg, kid      string
+		key           crypto.Signer
+		authenticated bool
+	}{
+		{"RS256 token for a different key ID", "RS256", "rsa-key", k.rsa, true},
+		{"ES256 token for a different key ID", "ES256", "ec-key", k.ec, true},
+
+		{"same alg member, token from the first key", "PS256", "rsa-same-alg", first, false},
+		{"same alg member, token from the second key", "PS256", "rsa-same-alg", second, false},
+		{"same alg member, token with a different algorithm", "RS256", "rsa-same-alg", first, false},
+		{"same alg member RS384, token from the first key", "RS384", "rsa-same-alg-rs384", first, false},
+		{"same alg member RS384, token from the second key", "RS384", "rsa-same-alg-rs384", second, false},
+
+		{"one alg member, token with that algorithm from the first key", "PS256", "rsa-one-alg", first, false},
+		{"one alg member, token with that algorithm from the second key", "PS256", "rsa-one-alg", second, false},
+		{"one alg member, RS256 token from the key with no alg member", "RS256", "rsa-one-alg", second, true},
+		{"one alg member, PS512 token from the key with no alg member", "PS512", "rsa-one-alg", second, true},
+		{"one alg member, RS256 token from the key with the alg member", "RS256", "rsa-one-alg", first, false},
+
+		{"different alg members, RS384 token from the RS384 key", "RS384", "rsa-two-algs", first, true},
+		{"different alg members, RS256 token from the RS256 key", "RS256", "rsa-two-algs", second, true},
+		{"different alg members, RS256 token from the RS384 key", "RS256", "rsa-two-algs", first, false},
+		{"different alg members, PS256 token", "PS256", "rsa-two-algs", first, false},
+
+		{"two P-384 keys, token from the first key", "ES384", "p384-dup", k.p384, false},
+		{"two P-384 keys, token from the second key", "ES384", "p384-dup", otherP384, false},
+		{"two Ed25519 keys, token from the first key", "EdDSA", "okp-dup", k.okp, false},
+		{"two Ed25519 keys, token from the second key", "EdDSA", "okp-dup", otherOKP, false},
+
+		{"P-256 key and P-384 key, ES256 token", "ES256", "two-curves", k.ec, true},
+		{"P-256 key and P-384 key, ES384 token", "ES384", "two-curves", k.p384, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			requireSessionToken(t, client, signSessionToken(t, tt.key, sessionTestHeader(tt.alg, tt.kid), claims), tt.authenticated)
+		})
+	}
+	require.Equal(t, int32(1), requests.Load(), "an ambiguous kid must not cause a second JWKS request during the cooldown")
+}
+
+// One rule for a duplicate key ID is older than the other rules, and its
+// result must not change. The SDK does not trust a key set in which two RSA
+// keys with one key ID can verify an RS256 token. Each of the two keys has
+// the alg member RS256 or no alg member. Each token then gives
+// jwks_unavailable and an error that matches ErrSigningKeyUnavailable, also a
+// token for a different key. The text of the error must not change.
+func TestSessionJWTDuplicateRSAKeyIDIsUnavailable(t *testing.T) {
+	k := newSessionTestKeys(t)
+	other := sessionTestKey(t)
+	claims := sessionTestClaims()
+	tokens := []string{
+		signSessionJWT(t, k.rsa, sessionTestHeader("RS256", "rsa-key"), claims),
+		signSessionToken(t, other, sessionTestHeader("PS256", "rsa-key"), claims),
+		signSessionJWTECDSA(t, k.ec, sessionTestHeader("ES256", "ec-key"), claims),
+	}
+	for _, tt := range []struct {
+		name              string
+		firstAlg, nextAlg any
+	}{
+		{"two keys with alg RS256", "RS256", "RS256"},
+		{"a key with no alg member and a key with alg RS256", nil, "RS256"},
+		{"two keys with no alg member", nil, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client, requests := uniqueSessionTestClient(t,
+				k.ecJWK, sessionTestRSAJWK(t, "rsa-key", k.rsa, tt.firstAlg), sessionTestRSAJWK(t, "rsa-key", other, tt.nextAlg),
+			)
+			for i, token := range tokens {
+				result, err := client.AuthenticateSession(context.Background(), sealSessionToken(t, token), testCookiePassword)
+				require.Equal(t, &workos.AuthenticateSessionResult{Reason: "jwks_unavailable"}, result)
+				require.ErrorIs(t, err, workos.ErrSigningKeyUnavailable)
+				// After the first request, the cooldown gives the cause again.
+				text := "workos: JWT signing key unavailable: workos: duplicate JWT signing key ID"
+				if i > 0 {
+					text = "workos: JWT signing key unavailable: retry cooldown after a failed fetch: workos: duplicate JWT signing key ID"
+				}
+				require.EqualError(t, err, text)
+			}
+			require.Equal(t, int32(1), requests.Load())
+		})
+	}
+}
+
+// The error for a JWKS request that fails starts with the text of
+// ErrSigningKeyUnavailable. No text of the JWT library is before it.
+func TestSessionJWKSUnavailableErrorText(t *testing.T) {
+	key := sessionTestKey(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL), workos.WithClientID("client_session"))
+	token := signSessionJWT(t, key, sessionTestHeader("RS256", "session-key"), sessionTestClaims())
+	for i := 0; i < 2; i++ {
+		result, err := client.AuthenticateSession(context.Background(), sealSessionToken(t, token), testCookiePassword)
+		require.Equal(t, &workos.AuthenticateSessionResult{Reason: "jwks_unavailable"}, result)
+		require.ErrorIs(t, err, workos.ErrSigningKeyUnavailable)
+		var apiErr *workos.APIError
+		require.ErrorAs(t, err, &apiErr)
+		prefix := workos.ErrSigningKeyUnavailable.Error() + ": "
+		if i > 0 {
+			prefix += "retry cooldown after a failed fetch: "
+		}
+		require.Equal(t, prefix+apiErr.Error(), err.Error())
+	}
+}
+
+// The name of a header member is case-sensitive (RFC 7515 section 4). The JWT
+// library reads the alg member, and the SDK reads the kid and crit members,
+// by the exact name. A member whose name has a different letter case is a
+// different member, and it has no effect.
+func TestSessionJWTHeaderMemberNames(t *testing.T) {
+	key := sessionTestKey(t)
+	client, requests := uniqueSessionTestClient(t, sessionTestRSAJWK(t, "rsa-key", key, "RS256"), sessionTestRSAJWK(t, "other-key", sessionTestKey(t), "RS256"))
+	for _, tt := range []struct {
+		header        string
+		authenticated bool
+	}{
+		{`{"alg":"RS256","kid":"rsa-key"}`, true},
+		{`{"ALG":"RS256","kid":"rsa-key"}`, false},
+		{`{"Alg":"RS256","kid":"rsa-key"}`, false},
+		{`{"alg":"RS256","KID":"rsa-key"}`, false},
+		{`{"alg":"RS256","Kid":"rsa-key"}`, false},
+		{`{"ALG":"RS256","KID":"rsa-key"}`, false},
+		// The member with the exact name decides, in each order.
+		{`{"alg":"RS256","ALG":"none","kid":"rsa-key"}`, true},
+		{`{"ALG":"none","alg":"RS256","kid":"rsa-key"}`, true},
+		{`{"alg":"none","ALG":"RS256","kid":"rsa-key"}`, false},
+		{`{"alg":"RS256","kid":"rsa-key","KID":"other-key"}`, true},
+		{`{"alg":"RS256","KID":"rsa-key","kid":"other-key"}`, false},
+		// CRIT is not the crit member. The SDK ignores it, as it ignores each
+		// header member that it does not know.
+		{`{"alg":"RS256","kid":"rsa-key","CRIT":["custom"]}`, true},
+		{`{"alg":"RS256","kid":"rsa-key","crit":["custom"]}`, false},
+		{`{"alg":"RS256","kid":"rsa-key","crit":null}`, false},
+	} {
+		t.Run(tt.header, func(t *testing.T) {
+			token := signSessionJWT(t, key, json.RawMessage(tt.header), sessionTestClaims())
+			requireSessionToken(t, client, token, tt.authenticated)
+		})
+	}
+	require.Equal(t, int32(1), requests.Load())
+}
+
+// The SDK skips each key set entry that it cannot use, also an entry with the
+// key ID of a usable key. Such an entry has no effect on the usable keys. A
+// token for a skipped key gives invalid_jwt and no error.
+func TestSessionJWTSkipsUnusableKeys(t *testing.T) {
+	k := newSessionTestKeys(t)
+	p521, err := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
+	require.NoError(t, err)
+	_, otherOKP, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	weakRSA, err := rsa.GenerateKey(rand.Reader, 1024)
+	require.NoError(t, err)
+	otherP256, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	encode := base64.RawURLEncoding.EncodeToString
+	decode := func(value any) []byte {
+		decoded, err := base64.RawURLEncoding.DecodeString(value.(string))
+		require.NoError(t, err)
+		return decoded
+	}
+	rsaJWK := sessionTestRSAJWK(t, "rsa-key", k.rsa, nil)
+	p384JWK := jwkWithout(k.p384JWK, "alg")
+	p521JWK := jwkWithout(sessionTestECJWK(t, "p521-key", p521), "alg")
+	okpJWK := jwkWithout(k.okpJWK, "alg")
+	otherOKPJWK := jwkWithout(sessionTestOKPJWK("okp-key", otherOKP), "alg")
+	offCurve := decode(p384JWK["y"])
+	offCurve[len(offCurve)-1] ^= 1
+
+	client, requests := uniqueSessionTestClient(t,
+		// Key types and curves that the SDK cannot read.
+		k.akpJWK, jwkWith(k.akpJWK, "kid", "rsa-key"), k.unknownJWK, jwkWith(k.unknownJWK, "kid", "rsa-key"),
+		map[string]any{"kid": "rsa-key", "kty": "oct", "k": encode([]byte("a secret for a MAC algorithm"))},
+		map[string]any{"kid": "p384-key", "kty": "EC", "crv": "secp256k1", "x": encode(make([]byte, 32)), "y": encode(make([]byte, 32))},
+		map[string]any{"kid": "okp-key", "kty": "OKP", "crv": "Ed448", "x": encode(make([]byte, 57))},
+		map[string]any{"kid": "ed448-key", "kty": "OKP", "crv": "Ed448", "x": encode(make([]byte, 57))},
+		jwkWith(otherOKPJWK, "crv", "X25519"),
+		// Key material that is not valid for the key type.
+		jwkWith(otherOKPJWK, "x", encode(decode(otherOKPJWK["x"])[:31])),
+		jwkWith(otherOKPJWK, "x", encode(append(decode(otherOKPJWK["x"]), 0))),
+		jwkWith(otherOKPJWK, "x", 25519), jwkWithout(otherOKPJWK, "x"),
+		jwkWith(p384JWK, "x", encode(decode(p384JWK["x"])[1:])), jwkWith(p384JWK, "y", encode(offCurve)),
+		jwkWith(p384JWK, "crv", "P-521"), jwkWith(jwkWithout(sessionTestECJWK(t, "p384-key", otherP256), "alg"), "crv", "P-384"),
+		jwkWith(p521JWK, "x", encode(decode(p521JWK["x"])[:64])), jwkWith(p521JWK, "y", encode(make([]byte, 66))),
+		sessionTestRSAJWK(t, "rsa-key", weakRSA, nil), sessionTestRSAJWK(t, "weak-rsa-key", weakRSA, nil),
+		// Keys with no key ID. Two of them must not be a duplicate key ID.
+		jwkWithout(rsaJWK, "kid"), jwkWithout(rsaJWK, "kid"), jwkWith(rsaJWK, "kid", ""), jwkWith(rsaJWK, "kid", ""),
+		// The usable keys.
+		rsaJWK, p384JWK, p521JWK, okpJWK,
+	)
+	claims := sessionTestClaims()
+	for _, tt := range []struct {
+		name          string
+		alg, kid      string
+		key           crypto.Signer
+		authenticated bool
+	}{
+		{"RSA key", "RS256", "rsa-key", k.rsa, true},
+		{"P-384 key", "ES384", "p384-key", k.p384, true},
+		{"P-521 key", "ES512", "p521-key", p521, true},
+		{"Ed25519 key", "EdDSA", "okp-key", k.okp, true},
+		{"RSA key of 1024 bits with the key ID of the RSA key", "RS256", "rsa-key", weakRSA, false},
+		{"RSA key of 1024 bits with its own key ID", "RS256", "weak-rsa-key", weakRSA, false},
+		{"Ed25519 key with key material that is not valid", "EdDSA", "okp-key", otherOKP, false},
+		{"P-256 key with the P-384 curve name", "ES256", "p384-key", otherP256, false},
+		{"key ID of an Ed448 key", "EdDSA", "ed448-key", k.okp, false},
+		{"key ID of an AKP key", "RS256", "akp-key", k.rsa, false},
+		{"key ID of a key with an unknown key type", "RS256", "unknown-key", k.rsa, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			requireSessionToken(t, client, signSessionToken(t, tt.key, sessionTestHeader(tt.alg, tt.kid), claims), tt.authenticated)
+		})
+	}
+	require.Equal(t, int32(1), requests.Load(), "the tokens must use one cached key set")
 }

@@ -7,9 +7,9 @@ import (
 	"crypto"
 	"crypto/ecdh"
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rsa"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/golang-jwt/jwt/v5"
 )
 
 const (
@@ -27,29 +29,6 @@ const (
 	jwksCacheTTL               = 5 * time.Minute
 	jwksRefreshCooldown        = 30 * time.Second
 	jwksCacheLimit             = 128
-)
-
-// sessionAlgRS256 and sessionAlgES256 are the allow-list of signature
-// algorithms for access tokens. The list is fixed. It does not come from the
-// token header, from the JWKS or from the caller. The verifier rejects HS256,
-// none and every other algorithm.
-const (
-	sessionAlgRS256 = "RS256" // RSASSA-PKCS1-v1_5 with SHA-256, for RSA keys only
-	sessionAlgES256 = "ES256" // ECDSA with P-256 and SHA-256, for EC P-256 keys only
-)
-
-// sessionAlgorithmAllowed reports whether alg is in the allow-list. The
-// comparison is exact: "rs256" is not in the list.
-func sessionAlgorithmAllowed(alg string) bool {
-	return alg == sessionAlgRS256 || alg == sessionAlgES256
-}
-
-// A P-256 coordinate has 32 bytes. An ES256 signature in a JWS is R then S,
-// each a 32-byte big-endian integer (RFC 7518 section 3.4). It is not a DER
-// sequence.
-const (
-	p256CoordinateSize = 32
-	es256SignatureSize = 2 * p256CoordinateSize
 )
 
 // ErrSigningKeyUnavailable reports that a session's access token could not be
@@ -63,46 +42,66 @@ const (
 // invalid token rather than an unavailable key.
 var ErrSigningKeyUnavailable = errors.New("workos: JWT signing key unavailable")
 
-// sessionSigningKeys holds the usable public keys that a key set publishes
-// with one key ID. It has at most one key for each algorithm in the
-// allow-list. The key type selects the algorithm, and the token does not: an
-// RSA key verifies RS256 only and a P-256 key verifies ES256 only. Keys of
-// different types can share a key ID (RFC 7517 section 4.5), so each type has
-// its own field.
-type sessionSigningKeys struct {
-	rs256 *rsa.PublicKey
-	es256 *ecdsa.PublicKey
+// sessionSigningKey is one public key of a key set, with the alg member of
+// its JWK.
+type sessionSigningKey struct {
+	// key is an *rsa.PublicKey, an *ecdsa.PublicKey or an ed25519.PublicKey.
+	// It is never a symmetric key.
+	key crypto.PublicKey
+	alg sessionJWKMember
 }
 
-// verify checks the JWS signature of signingInput (header "." payload) with
-// the key for alg. It returns an error if alg is not in the allow-list or if
-// the key ID has no key for alg.
-func (k *sessionSigningKeys) verify(alg string, signingInput string, signature []byte) error {
-	digest := sha256.Sum256([]byte(signingInput))
-	switch alg {
-	case sessionAlgRS256:
-		if k.rs256 == nil {
-			return errors.New("workos: JWT algorithm does not match its signing key")
+// sessionSigningKeys holds the public keys that a key set publishes with one
+// key ID. Keys of different types can share a key ID (RFC 7517 section 4.5).
+//
+// The SDK has no list of signature algorithms. The JWT library gets the
+// signing method from the alg header member of the token. A key can verify
+// the token only if it fits that method.
+type sessionSigningKeys struct {
+	keys []sessionSigningKey
+}
+
+// keyFor counts the keys that fit a token. alg is the alg header member of
+// the token, and method is the signing method that the JWT library has for
+// alg. A key fits if two conditions are true. Its type is the key type of the
+// method. Its JWK has no alg member, or has an alg member that is equal to
+// alg.
+//
+// If count is 1, key is the key for the token. If count is larger, the key ID
+// is ambiguous for alg, and the caller must use none of the keys.
+func (k *sessionSigningKeys) keyFor(method jwt.SigningMethod, alg string) (key crypto.PublicKey, count int) {
+	for _, candidate := range k.keys {
+		// The library does not know the alg member of a JWK. Thus the SDK
+		// compares it with the alg of the token. The comparison is exact.
+		if absentOr(candidate.alg, alg) && sessionKeyFits(method, candidate.key) {
+			key, count = candidate.key, count+1
 		}
-		return rsa.VerifyPKCS1v15(k.rs256, crypto.SHA256, digest[:], signature)
-	case sessionAlgES256:
-		if k.es256 == nil {
-			return errors.New("workos: JWT algorithm does not match its signing key")
-		}
-		if len(signature) != es256SignatureSize {
-			return errors.New("workos: invalid ES256 signature length")
-		}
-		r := new(big.Int).SetBytes(signature[:p256CoordinateSize])
-		s := new(big.Int).SetBytes(signature[p256CoordinateSize:])
-		// ecdsa.Verify returns false if r or s is zero, or is not less than the
-		// order of the curve.
-		if !ecdsa.Verify(k.es256, digest[:], r, s) {
-			return errors.New("workos: invalid ES256 signature")
-		}
-		return nil
-	default:
-		return errors.New("workos: unsupported JWT algorithm")
 	}
+	return key, count
+}
+
+// sessionKeyFits reports whether key has the key type of method. It uses the
+// method types of the JWT library, and no algorithm name. No key fits a MAC
+// method or the method for unsigned tokens.
+func sessionKeyFits(method jwt.SigningMethod, key crypto.PublicKey) bool {
+	switch method := method.(type) {
+	case *jwt.SigningMethodRSA, *jwt.SigningMethodRSAPSS:
+		_, ok := key.(*rsa.PublicKey)
+		return ok
+	case *jwt.SigningMethodECDSA:
+		// The library does not compare the curve of the key with the curve
+		// of the method. Without this comparison, a P-256 key can verify a
+		// token whose method is for the P-384 curve.
+		ec, ok := key.(*ecdsa.PublicKey)
+		return ok && ec.Curve.Params().BitSize == method.CurveBits
+	case *jwt.SigningMethodEd25519:
+		_, ok := key.(ed25519.PublicKey)
+		return ok
+	}
+	// The library has one method list for the process. An application can put
+	// a method of a different type into that list. The SDK cannot read the key
+	// type or the curve of such a method. Thus no key fits it.
+	return false
 }
 
 type cachedSessionJWKS struct {
@@ -249,67 +248,65 @@ type sessionJWKSDocument struct {
 // model: that model describes RSA keys only.
 //
 // It skips each entry that the SDK cannot read or cannot use. Such an entry is
-// never an error. Examples are an entry that is not an object, a member with
-// the wrong JSON type, an unknown key type, curve, algorithm or use, and key
-// material that is not valid. Thus an unknown key has no effect on tokens that
-// other keys signed.
+// never an error. Examples are an entry that is not an object and a member
+// with the wrong JSON type. Other examples are an unknown key type, curve or
+// use, a symmetric key, and key material that is not valid. Thus an unknown
+// key has no effect on tokens that other keys signed.
 func (c *Client) fetchSessionJWKS(ctx context.Context) (map[string]*sessionSigningKeys, error) {
 	var jwks sessionJWKSDocument
 	path := fmt.Sprintf("/sso/jwks/%s", url.PathEscape(c.clientID))
 	if _, err := c.request(ctx, "GET", path, nil, nil, &jwks, []RequestOption{WithRequestMaxRetries(0)}); err != nil {
 		return nil, err
 	}
-	// Two usable RSA keys with one key ID are ambiguous. The SDK does not trust
-	// such a key set.
-	errDuplicate := errors.New("workos: duplicate JWT signing key ID")
 	keys := make(map[string]*sessionSigningKeys)
-	// Two usable P-256 keys with one key ID are ambiguous too. The verifier
-	// uses neither key, thus an ES256 token that names the key ID is not valid.
-	// The key set stays usable: a P-256 key must not change the result for a
-	// token that a different key signed.
-	ambiguousES256 := make(map[string]bool)
 	for _, raw := range jwks.Keys {
 		var jwk sessionJWK
 		if err := json.Unmarshal(raw, &jwk); err != nil || jwk.Kid == "" || !absentOr(jwk.Use, "sig") {
 			continue
 		}
+		// The key type selects the function that reads the key. An entry with
+		// a different key type gives no key. An oct entry is such an entry.
+		var key crypto.PublicKey
+		switch jwk.Kty {
+		case "RSA":
+			key = rsaPublicKey(raw)
+		case "EC":
+			key = ecPublicKey(raw)
+		case "OKP":
+			key = ed25519PublicKey(raw)
+		}
+		if key == nil {
+			continue
+		}
 		entry := keys[jwk.Kid]
 		if entry == nil {
 			entry = &sessionSigningKeys{}
+			keys[jwk.Kid] = entry
 		}
-		// The key type and the curve select the algorithm. If the key has an
-		// alg member, it must name that algorithm.
-		switch {
-		case jwk.Kty == "RSA" && absentOr(jwk.Alg, sessionAlgRS256):
-			key := rsaPublicKey(raw)
-			if key == nil {
-				continue
-			}
-			if entry.rs256 != nil {
-				return nil, errDuplicate
-			}
-			entry.rs256 = key
-		case jwk.Kty == "EC" && absentOr(jwk.Alg, sessionAlgES256):
-			key := p256PublicKey(raw)
-			if key == nil {
-				continue
-			}
-			if entry.es256 != nil {
-				// Keep the first key until the loop ends. Thus a third key with
-				// this key ID is ambiguous too.
-				ambiguousES256[jwk.Kid] = true
-				continue
-			}
-			entry.es256 = key
-		default:
-			continue
-		}
-		keys[jwk.Kid] = entry
+		entry.keys = append(entry.keys, sessionSigningKey{key: key, alg: jwk.Alg})
 	}
-	for kid := range ambiguousES256 {
-		entry := keys[kid]
-		entry.es256 = nil
-		if entry.rs256 == nil {
+	// The algorithms come from the JWT library, and not from a list in the
+	// SDK. An algorithm can use a key ID if exactly one key of that ID fits
+	// the algorithm. A key ID that no algorithm can use is an unknown key ID.
+	// Examples are a key whose alg member does not fit its key type, and two
+	// keys of one type with no alg member.
+	//
+	// If two or more keys fit one algorithm, a token with that algorithm and
+	// that key ID is not valid. The key set stays usable for each other token.
+	// One exception is older than these rules, and its result must not change.
+	// The SDK does not trust a key set in which two RSA keys with one key ID
+	// fit an RSASSA-PKCS1-v1_5 method with SHA-256.
+	for kid, entry := range keys {
+		usable := false
+		for _, alg := range jwt.GetAlgorithms() {
+			method := jwt.GetSigningMethod(alg)
+			_, count := entry.keyFor(method, alg)
+			if pkcs1, ok := method.(*jwt.SigningMethodRSA); ok && pkcs1.Hash == crypto.SHA256 && count > 1 {
+				return nil, errors.New("workos: duplicate JWT signing key ID")
+			}
+			usable = usable || count == 1
+		}
+		if !usable {
 			delete(keys, kid)
 		}
 	}
@@ -319,10 +316,11 @@ func (c *Client) fetchSessionJWKS(ctx context.Context) (map[string]*sessionSigni
 // sessionJWK holds the members that a JSON Web Key of each key type can have.
 // Alg and Use are optional members.
 //
-// The verifier reads the key material apart from these members, and only the
-// members of the applicable key type: n and e for an RSA key, and crv, x and y
-// for an EC key. A key can have other members, and the verifier ignores them
-// (RFC 7517 section 4).
+// The verifier reads the key material apart from these members. It reads only
+// the members of the applicable key type. These are n and e for an RSA key,
+// crv, x and y for an EC key, and crv and x for an OKP key. A key can have
+// other members, and the verifier ignores them (RFC 7517 section 4). It never
+// reads a private member.
 type sessionJWK struct {
 	Kty string           `json:"kty"`
 	Kid string           `json:"kid"`
@@ -360,9 +358,9 @@ func absentOr(member sessionJWKMember, want string) bool {
 	return !member.present || member.value == want
 }
 
-// rsaPublicKey returns the public key of an RSA JWK, or nil if the key is not
-// usable.
-func rsaPublicKey(raw json.RawMessage) *rsa.PublicKey {
+// rsaPublicKey returns the public key of an RSA JWK as an *rsa.PublicKey, or
+// nil if the key is not usable.
+func rsaPublicKey(raw json.RawMessage) crypto.PublicKey {
 	var jwk struct {
 		N string `json:"n"`
 		E string `json:"e"`
@@ -386,38 +384,92 @@ func rsaPublicKey(raw json.RawMessage) *rsa.PublicKey {
 	return &rsa.PublicKey{N: modulus, E: int(exponent)}
 }
 
-// p256PublicKey returns the public key of an EC JWK on the P-256 curve, or nil
-// if the key is on a different curve or is not usable.
-func p256PublicKey(raw json.RawMessage) *ecdsa.PublicKey {
+// ecPublicKey returns the public key of an EC JWK on the P-256, P-384 or P-521
+// curve as an *ecdsa.PublicKey. It returns nil if the key is on a different
+// curve or is not usable.
+func ecPublicKey(raw json.RawMessage) crypto.PublicKey {
 	var jwk struct {
 		Crv string `json:"crv"`
 		X   string `json:"x"`
 		Y   string `json:"y"`
 	}
-	if err := json.Unmarshal(raw, &jwk); err != nil || jwk.Crv != "P-256" {
+	if err := json.Unmarshal(raw, &jwk); err != nil {
 		return nil
 	}
-	// Each coordinate must have the full size of a P-256 field element
+	var curve elliptic.Curve
+	var check ecdh.Curve
+	switch jwk.Crv {
+	case "P-256":
+		curve, check = elliptic.P256(), ecdh.P256()
+	case "P-384":
+		curve, check = elliptic.P384(), ecdh.P384()
+	case "P-521":
+		curve, check = elliptic.P521(), ecdh.P521()
+	default:
+		return nil
+	}
+	// Each coordinate must have the full size of a field element of the curve
 	// (RFC 7518 sections 6.2.1.2 and 6.2.1.3).
+	size := (curve.Params().BitSize + 7) / 8
 	x, err := base64.RawURLEncoding.DecodeString(jwk.X)
-	if err != nil || len(x) != p256CoordinateSize {
+	if err != nil || len(x) != size {
 		return nil
 	}
 	y, err := base64.RawURLEncoding.DecodeString(jwk.Y)
-	if err != nil || len(y) != p256CoordinateSize {
+	if err != nil || len(y) != size {
 		return nil
 	}
 	// The byte 4 starts an uncompressed point. crypto/ecdh rejects a coordinate
 	// that is out of range and a point that is not on the curve.
-	point := make([]byte, 0, 1+2*p256CoordinateSize)
+	point := make([]byte, 0, 1+2*size)
 	point = append(append(append(point, 4), x...), y...)
-	if _, err := ecdh.P256().NewPublicKey(point); err != nil {
+	if _, err := check.NewPublicKey(point); err != nil {
 		return nil
 	}
 	// The module supports Go 1.23, which does not have
 	// ecdsa.ParseUncompressedPublicKey.
-	return &ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(x), Y: new(big.Int).SetBytes(y)}
+	return &ecdsa.PublicKey{Curve: curve, X: new(big.Int).SetBytes(x), Y: new(big.Int).SetBytes(y)}
 }
+
+// ed25519PublicKey returns the public key of an OKP JWK on the Ed25519 curve
+// as an ed25519.PublicKey. It returns nil if the key is on a different curve
+// or is not usable.
+func ed25519PublicKey(raw json.RawMessage) crypto.PublicKey {
+	var jwk struct {
+		Crv string `json:"crv"`
+		X   string `json:"x"`
+	}
+	if err := json.Unmarshal(raw, &jwk); err != nil || jwk.Crv != "Ed25519" {
+		return nil
+	}
+	x, err := base64.RawURLEncoding.DecodeString(jwk.X)
+	if err != nil || len(x) != ed25519.PublicKeySize {
+		return nil
+	}
+	return ed25519.PublicKey(x)
+}
+
+// sessionTokenClaims is the payload of an access token. The JWT library reads
+// the payload into this type.
+type sessionTokenClaims struct {
+	JWTClaims
+	Issuer     string          `json:"iss"`
+	Audience   json.RawMessage `json:"aud"`
+	NotBefore  int64           `json:"nbf"`
+	AuthTime   *float64        `json:"auth_time"`
+	SubProfile *string         `json:"sub_profile"`
+	SubType    json.RawMessage `json:"sub_type"`
+}
+
+// The methods of jwt.Claims give no value. The parser has the option
+// jwt.WithoutClaimsValidation and does not call them: verifyAccessToken does
+// the claims checks.
+func (*sessionTokenClaims) GetExpirationTime() (*jwt.NumericDate, error) { return nil, nil }
+func (*sessionTokenClaims) GetIssuedAt() (*jwt.NumericDate, error)       { return nil, nil }
+func (*sessionTokenClaims) GetNotBefore() (*jwt.NumericDate, error)      { return nil, nil }
+func (*sessionTokenClaims) GetIssuer() (string, error)                   { return "", nil }
+func (*sessionTokenClaims) GetSubject() (string, error)                  { return "", nil }
+func (*sessionTokenClaims) GetAudience() (jwt.ClaimStrings, error)       { return nil, nil }
 
 // verifyAccessToken verifies the signature and identity claims before returning
 // any authorization claims. Expiration is handled by Authenticate so verified,
@@ -428,59 +480,25 @@ func (s *Session) verifyAccessToken(ctx context.Context, token string, fetch boo
 	if s.client == nil || s.client.clientID == "" {
 		return nil, errors.New("workos: a client configured with WithClientID is required for session authentication")
 	}
-	parts := strings.Split(token, ".")
-	if len(parts) != 3 {
-		return nil, errors.New("workos: invalid JWT format")
-	}
-	var header struct {
-		Alg  string          `json:"alg"`
-		Kid  string          `json:"kid"`
-		Crit json.RawMessage `json:"crit"`
-	}
-	decoded, err := base64.RawURLEncoding.DecodeString(parts[0])
-	if err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal(decoded, &header); err != nil {
-		return nil, err
-	}
-	if !sessionAlgorithmAllowed(header.Alg) || header.Kid == "" || len(header.Crit) != 0 {
-		return nil, errors.New("workos: unsupported JWT header")
-	}
-	signature, err := base64.RawURLEncoding.DecodeString(parts[2])
-	if err != nil {
-		return nil, err
-	}
-	var keys *sessionSigningKeys
-	if fetch {
-		ctx, cancel := context.WithTimeout(ctx, sessionVerificationTimeout)
-		defer cancel()
-		keys, err = s.client.sessionVerificationKey(ctx, header.Kid)
-	} else {
-		keys, err = s.client.cachedSessionVerificationKey(header.Kid)
+	// The JWT library reads the token, gets the signing method for the alg
+	// header member and verifies the signature. The SDK gives it no list of
+	// algorithm names. The key function gives it the key that the JWKS has for
+	// the key ID of the token, and no other key. Thus the token cannot supply
+	// a key: the jwk, jku, x5u and x5c header members have no effect.
+	var payload sessionTokenClaims
+	var keyErr error
+	_, err := jwt.NewParser(jwt.WithoutClaimsValidation()).ParseWithClaims(token, &payload, func(parsed *jwt.Token) (any, error) {
+		var key crypto.PublicKey
+		key, keyErr = s.sessionKey(ctx, parsed, fetch)
+		return key, keyErr
+	})
+	if keyErr != nil {
+		// The library puts its own text before an error of the key function.
+		// Return the error of the SDK, so that the text of an error that
+		// matches ErrSigningKeyUnavailable stays the same.
+		return nil, keyErr
 	}
 	if err != nil {
-		return nil, err
-	}
-	// The key ID selects the keys and the key type selects the algorithm. The
-	// algorithm in the header must agree with the key type.
-	if err := keys.verify(header.Alg, parts[0]+"."+parts[1], signature); err != nil {
-		return nil, err
-	}
-	decoded, err = base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return nil, err
-	}
-	var payload struct {
-		JWTClaims
-		Issuer     string          `json:"iss"`
-		Audience   json.RawMessage `json:"aud"`
-		NotBefore  int64           `json:"nbf"`
-		AuthTime   *float64        `json:"auth_time"`
-		SubProfile *string         `json:"sub_profile"`
-		SubType    json.RawMessage `json:"sub_type"`
-	}
-	if err := json.Unmarshal(decoded, &payload); err != nil {
 		return nil, err
 	}
 	// Other token types signed by the same environment key (agent and widget
@@ -512,4 +530,42 @@ func (s *Session) verifyAccessToken(ctx context.Context, token string, fetch boo
 		}
 	}
 	return &payload.JWTClaims, nil
+}
+
+// sessionKey is the key function of the JWT library. It returns the public
+// key for parsed, a token whose signature the library did not verify yet. The
+// result is a public key of an asymmetric type or an error. It is never a
+// symmetric key, thus a MAC token and an unsigned token cannot verify.
+func (s *Session) sessionKey(ctx context.Context, parsed *jwt.Token, fetch bool) (crypto.PublicKey, error) {
+	alg, _ := parsed.Header["alg"].(string)
+	kid, _ := parsed.Header["kid"].(string)
+	// The library does not read the crit header member. The SDK knows no
+	// extension, thus a token with this member is not valid (RFC 7515
+	// section 4.1.11).
+	_, crit := parsed.Header["crit"]
+	// No key fits a MAC method or the method for unsigned tokens. Reject such
+	// a token here, before a JWKS request.
+	_, mac := parsed.Method.(*jwt.SigningMethodHMAC)
+	if mac || parsed.Method == jwt.SigningMethodNone || kid == "" || crit {
+		return nil, errors.New("workos: unsupported JWT header")
+	}
+	var keys *sessionSigningKeys
+	var err error
+	if fetch {
+		ctx, cancel := context.WithTimeout(ctx, sessionVerificationTimeout)
+		defer cancel()
+		keys, err = s.client.sessionVerificationKey(ctx, kid)
+	} else {
+		keys, err = s.client.cachedSessionVerificationKey(kid)
+	}
+	if err != nil {
+		return nil, err
+	}
+	// The key ID selects the keys. Exactly one of them must fit the signing
+	// method and the alg of the token.
+	key, count := keys.keyFor(parsed.Method, alg)
+	if count != 1 {
+		return nil, errors.New("workos: JWT algorithm does not match its signing key")
+	}
+	return key, nil
 }
