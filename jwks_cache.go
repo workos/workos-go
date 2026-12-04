@@ -476,6 +476,7 @@ func (s *Session) verifyAccessToken(ctx context.Context, token string, fetch boo
 		Issuer     string          `json:"iss"`
 		Audience   json.RawMessage `json:"aud"`
 		NotBefore  int64           `json:"nbf"`
+		Expiration *int64          `json:"exp"`
 		AuthTime   *float64        `json:"auth_time"`
 		SubProfile *string         `json:"sub_profile"`
 		SubType    json.RawMessage `json:"sub_type"`
@@ -495,6 +496,14 @@ func (s *Session) verifyAccessToken(ctx context.Context, token string, fetch boo
 	if payload.NotBefore > time.Now().Add(sessionJWTLeeway).Unix() {
 		return nil, errors.New("workos: JWT is not yet valid")
 	}
+	// A token must have the exp claim. Expiration is nil if the token does not
+	// have the claim, or if the claim is null.
+	if payload.Expiration == nil {
+		return nil, errors.New("workos: JWT has no exp claim")
+	}
+	// The JSON decoder writes the claim to Expiration and not to JWTClaims.Exp,
+	// because the two fields have the same JSON name.
+	payload.Exp = *payload.Expiration
 	if len(payload.Audience) != 0 {
 		var audience string
 		var audiences []string
