@@ -145,7 +145,7 @@ func (s *Session) AuthenticateContext(ctx context.Context) (*AuthenticateSession
 
 	// Enforce JWT expiration without extending the token's lifetime, and signal
 	// that the caller should refresh only after verifying the token.
-	if claims.Exp != 0 && time.Now().Unix() >= claims.Exp {
+	if time.Now().Unix() >= claims.Exp {
 		return &AuthenticateSessionResult{
 			Authenticated:  false,
 			NeedsRefresh:   true,
