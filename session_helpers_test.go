@@ -1594,12 +1594,54 @@ func (m *sessionTestMethod) Verify(input string, signature []byte, key any) erro
 // The tests do not call Sign.
 func (m *sessionTestMethod) Sign(string, any) ([]byte, error) { return nil, jwt.ErrInvalidKey }
 
+// registerSessionTestMethod puts method into the method list of the JWT
+// library. If inCopy is true, it also puts method into the copy that the SDK
+// has of that list. The cleanup of t puts the earlier methods back. The
+// library has no function that removes a name. Thus a new name stays in its
+// list, and it gives no method, as an unknown name does.
+func registerSessionTestMethod(t *testing.T, method *sessionTestMethod, inCopy bool) {
+	t.Helper()
+	alg := method.alg
+	library := jwt.GetSigningMethod(alg)
+	jwt.RegisterSigningMethod(alg, func() jwt.SigningMethod { return method })
+	t.Cleanup(func() { jwt.RegisterSigningMethod(alg, func() jwt.SigningMethod { return library }) })
+	require.Same(t, method, jwt.GetSigningMethod(alg))
+	if inCopy {
+		workos.SetSessionSigningMethod(t, alg, method)
+	}
+}
+
+// sessionTestMethodLists are the two conditions in which a test changes the
+// method list of the JWT library. The SDK copies that list one time, when Go
+// initializes the SDK package.
+//
+// In the first condition, only the list of the library has the method of the
+// test. That is the result of a change after Go initialized the SDK package.
+// In the second condition, the copy of the SDK also has the method. That is
+// the result of a change before that time.
+var sessionTestMethodLists = []struct {
+	name   string
+	inCopy bool
+}{
+	{"method list of the library", false},
+	{"method list of the library and copy of the SDK", true},
+}
+
 // The JWT library has one list of signing methods for the process. An
 // application can add a method to that list. It can also replace a method of
-// the library. The SDK knows the key type of a method only from the method
-// types of the JWT library. Thus it gives no key to a method of a different
-// type. A token with such a method gives invalid_jwt and no error, also when
-// the method accepts the signature.
+// the library. Each case does one such change, in each condition of
+// sessionTestMethodLists.
+//
+// If only the list of the library has the method, the SDK does not use it. A
+// token then has the result that it has with no change of the list.
+//
+// If the copy of the SDK also has the method, the SDK uses it. The SDK knows
+// the key type of a method only from the method types of the JWT library.
+// Thus it gives no key to a method of a different type. A token with such a
+// method gives invalid_jwt and no error, also when the method accepts the
+// signature.
+//
+// In the two conditions, the JWT library does not call the method.
 func TestSessionJWTApplicationMethodTypes(t *testing.T) {
 	rsaKey := sessionTestKey(t)
 	okpPublic, okp, err := ed25519.GenerateKey(rand.Reader)
@@ -1629,11 +1671,15 @@ func TestSessionJWTApplicationMethodTypes(t *testing.T) {
 		name   string
 		method *sessionTestMethod
 		token  string
+		// authenticated is the result if only the list of the library has the
+		// method. It is the result with no change of the list.
+		authenticated bool
 	}{
 		{
 			"method with a new name that accepts each signature",
 			&sessionTestMethod{alg: newName, verify: func(string, []byte, any) error { return nil }},
 			sessionTokenWithSignature(newNameInput, []byte("not a signature")),
+			false,
 		},
 		{
 			"HS256 method that takes an Ed25519 public key as the secret",
@@ -1645,24 +1691,26 @@ func TestSessionJWTApplicationMethodTypes(t *testing.T) {
 				return nil
 			}},
 			sessionTokenWithSignature(hs256Input, hs256(okpPublic, hs256Input)),
+			false,
 		},
 		{
 			"RS256 method that calls the RS256 method of the library",
 			&sessionTestMethod{alg: "RS256", verify: jwt.SigningMethodRS256.Verify},
 			rs256,
+			true,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			alg := tt.method.alg
-			library := jwt.GetSigningMethod(alg)
-			jwt.RegisterSigningMethod(alg, func() jwt.SigningMethod { return tt.method })
-			// The cleanup puts the method of the library back. The library has
-			// no function that removes a name. Thus the new name stays, and it
-			// gives no method, as an unknown name does.
-			t.Cleanup(func() { jwt.RegisterSigningMethod(alg, func() jwt.SigningMethod { return library }) })
-			require.Same(t, tt.method, jwt.GetSigningMethod(alg))
-			requireSessionToken(t, client, tt.token, false)
-			require.Zero(t, tt.method.calls, "the JWT library must not call a method that gets no key")
+			for _, lists := range sessionTestMethodLists {
+				t.Run(lists.name, func(t *testing.T) {
+					// Each condition has its own method, thus its own count of
+					// calls.
+					method := &sessionTestMethod{alg: tt.method.alg, verify: tt.method.verify}
+					registerSessionTestMethod(t, method, lists.inCopy)
+					requireSessionToken(t, client, tt.token, tt.authenticated && !lists.inCopy)
+					require.Zero(t, method.calls, "the JWT library must not call the method")
+				})
+			}
 		})
 	}
 	// Each method of the library is in its place again.
@@ -1676,10 +1724,18 @@ func TestSessionJWTApplicationMethodTypes(t *testing.T) {
 // A package can replace methods of the JWT library when an application
 // imports it. Each method here has the name of a method of the library. It
 // calls that method of the library. The SDK gets the key set while the method
-// is in the method list. A token with that algorithm gives invalid_jwt and no
-// error. The JWT library does not call the method. The alg member of the key
-// does not change this result. A token for a method of the library stays
-// valid.
+// is in the method list of the library. Each case does this in each condition
+// of sessionTestMethodLists.
+//
+// If only the list of the library has the method, the SDK does not use it. A
+// token then has the result that it has with no change of the list.
+//
+// If the copy of the SDK also has the method, a token with that algorithm
+// gives invalid_jwt and no error. The alg member of the key does not change
+// this result.
+//
+// In the two conditions, the JWT library does not call the method, and a
+// token for a different method of the library stays valid.
 func TestSessionJWTReplacedLibraryMethods(t *testing.T) {
 	rsaKey := sessionTestKey(t)
 	p256, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -1702,46 +1758,201 @@ func TestSessionJWTReplacedLibraryMethods(t *testing.T) {
 		name, alg string
 		jwk       map[string]any
 		token     string
+		// authenticated is the result if only the list of the library has the
+		// method. It is the result with no change of the list.
+		authenticated bool
 	}{
 		{
 			"RS256 token for an RSA key with the alg member RS256", "RS256",
 			sessionTestRSAJWK(t, "rsa-key", rsaKey, "RS256"),
 			signSessionToken(t, rsaKey, sessionTestHeader("RS256", "rsa-key"), claims),
+			true,
 		},
 		{
 			"RS256 token for an RSA key with no alg member", "RS256",
 			sessionTestRSAJWK(t, "rsa-key", rsaKey, nil),
 			signSessionToken(t, rsaKey, sessionTestHeader("RS256", "rsa-key"), claims),
+			true,
 		},
 		{
 			"ES256 token for a P-256 key with the alg member ES256", "ES256",
 			sessionTestECJWK(t, "ec-key", p256),
 			signSessionToken(t, p256, sessionTestHeader("ES256", "ec-key"), claims),
+			true,
 		},
 		{
+			// The curve of the key is not the curve of the ES384 method of the
+			// library. Thus the token is not valid in each condition.
 			"ES384 token from a P-256 key with the alg member ES384", "ES384",
 			jwkWith(sessionTestECJWK(t, "ec-key", p256), "alg", "ES384"),
 			es384,
+			false,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			library := jwt.GetSigningMethod(tt.alg)
-			method := &sessionTestMethod{alg: tt.alg, verify: library.Verify}
-			jwt.RegisterSigningMethod(tt.alg, func() jwt.SigningMethod { return method })
-			t.Cleanup(func() { jwt.RegisterSigningMethod(tt.alg, func() jwt.SigningMethod { return library }) })
-			// The client is new. Thus its JWKS request comes after the change
-			// of the method list.
-			client, requests := uniqueSessionTestClient(t, tt.jwk, sessionTestOKPJWK("okp-key", okp))
-			requireSessionToken(t, client, tt.token, false)
-			require.Zero(t, method.calls, "the JWT library must not call a method that gets no key")
-			requireSessionToken(t, client, eddsa, true)
-			require.Equal(t, int32(1), requests.Load(), "the two tokens must use one cached key set")
+			for _, lists := range sessionTestMethodLists {
+				t.Run(lists.name, func(t *testing.T) {
+					method := &sessionTestMethod{alg: tt.alg, verify: jwt.GetSigningMethod(tt.alg).Verify}
+					registerSessionTestMethod(t, method, lists.inCopy)
+					// The client is new. Thus its JWKS request comes after the
+					// change of the method list.
+					client, requests := uniqueSessionTestClient(t, tt.jwk, sessionTestOKPJWK("okp-key", okp))
+					requireSessionToken(t, client, tt.token, tt.authenticated && !lists.inCopy)
+					require.Zero(t, method.calls, "the JWT library must not call the method")
+					requireSessionToken(t, client, eddsa, true)
+					require.Equal(t, int32(1), requests.Load(), "the two tokens must use one cached key set")
+				})
+			}
 		})
 	}
 	// Each method of the library is in its place again.
 	require.Same(t, jwt.SigningMethodRS256, jwt.GetSigningMethod("RS256"))
 	require.Same(t, jwt.SigningMethodES256, jwt.GetSigningMethod("ES256"))
 	require.Same(t, jwt.SigningMethodES384, jwt.GetSigningMethod("ES384"))
+}
+
+// An application can replace a method of the JWT library after Go initialized
+// the SDK package. The copy of the SDK still has the method of the library,
+// and the JWT library verifies each token with the method of the copy. A good
+// token authenticates. A token with a bad signature gives invalid_jwt and no
+// error, also when the new method accepts each signature. The JWT library
+// does not call the new method.
+func TestSessionJWTMethodReplacedAfterStart(t *testing.T) {
+	rsaKey, otherKey := sessionTestKey(t), sessionTestKey(t)
+	client, requests := uniqueSessionTestClient(t, sessionTestRSAJWK(t, "rsa-key", rsaKey, "RS256"))
+	claims := sessionTestClaims()
+	good := signSessionToken(t, rsaKey, sessionTestHeader("RS256", "rsa-key"), claims)
+	// A different RSA key signed this token.
+	bad := signSessionToken(t, otherKey, sessionTestHeader("RS256", "rsa-key"), claims)
+	for _, tt := range []struct {
+		name   string
+		verify func(input string, signature []byte, key any) error
+	}{
+		{"method that rejects each signature", func(string, []byte, any) error { return jwt.ErrSignatureInvalid }},
+		{"method that calls the RS256 method of the library", jwt.SigningMethodRS256.Verify},
+		{"method that accepts each signature", func(string, []byte, any) error { return nil }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			method := &sessionTestMethod{alg: "RS256", verify: tt.verify}
+			registerSessionTestMethod(t, method, false)
+			requireSessionToken(t, client, good, true)
+			requireSessionToken(t, client, bad, false)
+			require.Zero(t, method.calls, "the JWT library must not call a method that the copy does not have")
+		})
+	}
+	// The method of the library is in its place again.
+	require.Same(t, jwt.SigningMethodRS256, jwt.GetSigningMethod("RS256"))
+	require.Equal(t, int32(1), requests.Load(), "all tokens must use one cached key set")
+}
+
+// An application can add a method with a new name to the method list of the
+// JWT library after Go initialized the SDK package. The copy of the SDK does
+// not have that name. A token with that name gives invalid_jwt and no error,
+// also when the method accepts each signature. The SDK makes no JWKS request
+// for such a token, and the JWT library does not call the method.
+func TestSessionJWTMethodNameAddedAfterStart(t *testing.T) {
+	rsaKey := sessionTestKey(t)
+	client, requests := uniqueSessionTestClient(t, sessionTestRSAJWK(t, "rsa-key", rsaKey, nil))
+	claims := sessionTestClaims()
+	// The JWT library does not have this name.
+	const newName = "APPLICATION-2"
+	method := &sessionTestMethod{alg: newName, verify: func(string, []byte, any) error { return nil }}
+	registerSessionTestMethod(t, method, false)
+	// The RSA key signs the token. The signature is good for RS256.
+	token := signSessionJWT(t, rsaKey, sessionTestHeader(newName, "rsa-key"), claims)
+
+	requireSessionToken(t, client, token, false)
+	require.Equal(t, int32(0), requests.Load(), "a name that the copy does not have must not cause a JWKS request")
+	// The RSA key verifies a token, thus the key set is correct and is now in
+	// the cache.
+	requireSessionToken(t, client, signSessionToken(t, rsaKey, sessionTestHeader("RS256", "rsa-key"), claims), true)
+	require.Equal(t, int32(1), requests.Load())
+	requireSessionToken(t, client, token, false)
+	require.Equal(t, int32(1), requests.Load())
+	require.Zero(t, method.calls, "the JWT library must not call a method that the copy does not have")
+}
+
+// An application can make the method list of the JWT library give no method
+// for the name of a library method. The JWT library reads its list for each
+// token, before it calls the key function of the SDK. It rejects a token if
+// the list has no method for the alg header member. The copy of the SDK
+// cannot change this result.
+//
+// Thus a good token with that algorithm gives invalid_jwt and no error, and
+// the SDK makes no JWKS request for it. A token with a different algorithm
+// stays valid. The first token is valid again when the list has the method
+// of the library again.
+func TestSessionJWTMethodRemovedAfterStart(t *testing.T) {
+	rsaKey := sessionTestKey(t)
+	_, okp, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	client, requests := uniqueSessionTestClient(t, sessionTestRSAJWK(t, "rsa-key", rsaKey, "RS256"), sessionTestOKPJWK("okp-key", okp))
+	claims := sessionTestClaims()
+	rs256 := signSessionToken(t, rsaKey, sessionTestHeader("RS256", "rsa-key"), claims)
+
+	t.Run("list with no method for RS256", func(t *testing.T) {
+		library := jwt.GetSigningMethod("RS256")
+		jwt.RegisterSigningMethod("RS256", func() jwt.SigningMethod { return nil })
+		t.Cleanup(func() { jwt.RegisterSigningMethod("RS256", func() jwt.SigningMethod { return library }) })
+		require.Nil(t, jwt.GetSigningMethod("RS256"))
+
+		requireSessionToken(t, client, rs256, false)
+		require.Equal(t, int32(0), requests.Load(), "the JWT library must reject the token before it calls the key function")
+		requireSessionToken(t, client, signSessionToken(t, okp, sessionTestHeader("EdDSA", "okp-key"), claims), true)
+		require.Equal(t, int32(1), requests.Load())
+		// The key set is now in the cache. The result stays the same.
+		requireSessionToken(t, client, rs256, false)
+	})
+	// The method of the library is in its place again.
+	require.Same(t, jwt.SigningMethodRS256, jwt.GetSigningMethod("RS256"))
+	requireSessionToken(t, client, rs256, true)
+	require.Equal(t, int32(1), requests.Load(), "all tokens must use one cached key set")
+}
+
+// Calls of the SDK and changes of the method list of the JWT library can
+// occur at the same time. Each goroutine here changes the list before each
+// pair of calls. It puts a method that accepts each signature into the list,
+// or it puts the method of the library back. Each good token authenticates,
+// and each token with a bad signature gives invalid_jwt. The JWT library does
+// not call the new method. With the -race flag, a data race in these calls
+// makes the test fail.
+func TestSessionJWTConcurrentMethodListChanges(t *testing.T) {
+	rsaKey, otherKey := sessionTestKey(t), sessionTestKey(t)
+	client, requests := uniqueSessionTestClient(t, sessionTestRSAJWK(t, "rsa-key", rsaKey, "RS256"))
+	claims := sessionTestClaims()
+	good := sealSessionToken(t, signSessionToken(t, rsaKey, sessionTestHeader("RS256", "rsa-key"), claims))
+	// A different RSA key signed this token.
+	bad := sealSessionToken(t, signSessionToken(t, otherKey, sessionTestHeader("RS256", "rsa-key"), claims))
+
+	library := jwt.GetSigningMethod("RS256")
+	method := &sessionTestMethod{alg: "RS256", verify: func(string, []byte, any) error { return nil }}
+	t.Cleanup(func() { jwt.RegisterSigningMethod("RS256", func() jwt.SigningMethod { return library }) })
+
+	var calls sync.WaitGroup
+	for i := 0; i < 16; i++ {
+		calls.Add(1)
+		go func() {
+			defer calls.Done()
+			for j := 0; j < 25; j++ {
+				next := jwt.SigningMethod(method)
+				if (i+j)%2 == 1 {
+					next = library
+				}
+				jwt.RegisterSigningMethod("RS256", func() jwt.SigningMethod { return next })
+				result, err := client.AuthenticateSession(context.Background(), good, testCookiePassword)
+				if err != nil || !result.Authenticated {
+					t.Errorf("a good token did not authenticate: %v, %+v", err, result)
+				}
+				result, err = client.AuthenticateSession(context.Background(), bad, testCookiePassword)
+				if err != nil || result.Authenticated || result.Reason != "invalid_jwt" {
+					t.Errorf("a token with a bad signature did not give invalid_jwt: %v, %+v", err, result)
+				}
+			}
+		}()
+	}
+	calls.Wait()
+	require.Zero(t, method.calls, "the JWT library must not call a method that the copy does not have")
+	require.Equal(t, int32(1), requests.Load(), "all tokens must use one cached key set")
 }
 
 // Two keys with one key ID are ambiguous for an algorithm that fits the two

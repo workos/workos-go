@@ -78,8 +78,69 @@ func uniqueCacheTestClientID() string {
 // usableSessionKey reports whether exactly one key in keys fits a token with
 // the algorithm alg.
 func usableSessionKey(keys *sessionSigningKeys, alg string) bool {
-	_, count := keys.keyFor(jwt.GetSigningMethod(alg), alg)
+	_, count := keys.keyFor(sessionSigningMethods[alg], alg)
 	return count == 1
+}
+
+// SetSessionSigningMethod puts method into sessionSigningMethods for the
+// algorithm alg. The cleanup of t puts the earlier state back. The tests of
+// the package workos_test call this function, because they have no access to
+// sessionSigningMethods.
+//
+// The SDK reads sessionSigningMethods without a lock. Thus a test that calls
+// this function must not run in parallel with a different test.
+func SetSessionSigningMethod(t *testing.T, alg string, method jwt.SigningMethod) {
+	t.Helper()
+	earlier, found := sessionSigningMethods[alg]
+	sessionSigningMethods[alg] = method
+	t.Cleanup(func() {
+		if found {
+			sessionSigningMethods[alg] = earlier
+		} else {
+			delete(sessionSigningMethods, alg)
+		}
+	})
+}
+
+// sessionSigningMethods has each method that the method list of the JWT
+// library has, and no other method. The test compares the two lists in the
+// two directions. A name that gives no method in the list of the library is
+// not a difference. A different test can leave such a name in that list.
+func TestSessionSigningMethodsCopy(t *testing.T) {
+	require.NotEmpty(t, sessionSigningMethods)
+	for alg, method := range sessionSigningMethods {
+		require.Same(t, jwt.GetSigningMethod(alg), method, "algorithm %s", alg)
+	}
+	for _, alg := range jwt.GetAlgorithms() {
+		if method := jwt.GetSigningMethod(alg); method != nil {
+			require.Same(t, method, sessionSigningMethods[alg], "algorithm %s", alg)
+		}
+	}
+}
+
+// A package can give jwt.RegisterSigningMethod a function that panics.
+// copySessionSigningMethods calls that function one time and does not panic.
+// Its result has no method for the name of that function, and it has each
+// method that sessionSigningMethods has.
+func TestSessionSigningMethodsCopyWithPanic(t *testing.T) {
+	// The JWT library does not have this name.
+	const newName = "APPLICATION-3"
+	calls := 0
+	jwt.RegisterSigningMethod(newName, func() jwt.SigningMethod {
+		calls++
+		panic("the method is not ready")
+	})
+	// The library has no function that removes a name. Thus the new name
+	// stays in its list, and it gives no method, as an unknown name does.
+	t.Cleanup(func() { jwt.RegisterSigningMethod(newName, func() jwt.SigningMethod { return nil }) })
+
+	var methods map[string]jwt.SigningMethod
+	require.NotPanics(t, func() { methods = copySessionSigningMethods() })
+	require.Equal(t, 1, calls)
+	require.NotContains(t, methods, newName)
+	for alg, method := range sessionSigningMethods {
+		require.Same(t, method, methods[alg], "algorithm %s", alg)
+	}
 }
 
 func ageSessionJWKS(client *Client, age time.Duration) {
@@ -146,12 +207,18 @@ func TestSessionJWKSCacheBoundAndClientIDIsolation(t *testing.T) {
 	// The least recently attempted entry still has a fetch in flight: evicting
 	// it would discard the result and make the callers waiting on it fetch again.
 	inflightURL, inflight := "https://inflight.example/sso/jwks/client", make(chan struct{})
+	// The cache has only this entry when the test starts. The other tests
+	// leave entries in the cache. A full cache has no place for this entry:
+	// the count is then one more than the limit.
 	sessionJWKSCache.Lock()
-	sessionJWKSCache.entries[inflightURL] = cachedSessionJWKS{attemptAt: time.Now().Add(-time.Hour), loading: inflight}
+	saved := sessionJWKSCache.entries
+	sessionJWKSCache.entries = map[string]cachedSessionJWKS{
+		inflightURL: {attemptAt: time.Now().Add(-time.Hour), loading: inflight},
+	}
 	sessionJWKSCache.Unlock()
 	t.Cleanup(func() {
 		sessionJWKSCache.Lock()
-		delete(sessionJWKSCache.entries, inflightURL)
+		sessionJWKSCache.entries = saved
 		sessionJWKSCache.Unlock()
 		close(inflight)
 	})

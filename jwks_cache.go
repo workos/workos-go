@@ -54,17 +54,18 @@ type sessionSigningKey struct {
 // sessionSigningKeys holds the public keys that a key set publishes with one
 // key ID. Keys of different types can share a key ID (RFC 7517 section 4.5).
 //
-// The SDK has no list of signature algorithms. The JWT library gets the
-// signing method from the alg header member of the token. A key can verify
-// the token only if it fits that method.
+// The SDK source code has no list of signature algorithms for the access
+// token. The alg header member of the token selects a signing method from
+// sessionSigningMethods. A key can verify the token only if it fits that
+// method.
 type sessionSigningKeys struct {
 	keys []sessionSigningKey
 }
 
 // keyFor counts the keys that fit a token. alg is the alg header member of
-// the token, and method is the signing method that the JWT library has for
-// alg. A key fits if two conditions are true. Its type is the key type of the
-// method. Its JWK has no alg member, or has an alg member that is equal to
+// the token, and method is the signing method that sessionSigningMethods has
+// for alg. A key fits if two conditions are true. Its type is the key type of
+// the method. Its JWK has no alg member, or has an alg member that is equal to
 // alg.
 //
 // If count is 1, key is the key for the token. If count is larger, the key ID
@@ -98,10 +99,46 @@ func sessionKeyFits(method jwt.SigningMethod, key crypto.PublicKey) bool {
 		_, ok := key.(ed25519.PublicKey)
 		return ok
 	}
-	// The library has one method list for the process. An application can put
-	// a method of a different type into that list. The SDK cannot read the key
-	// type or the curve of such a method. Thus no key fits it.
+	// A package can put a method of a different type into the method list of
+	// the library before Go initializes this package. Then
+	// sessionSigningMethods has that method. The SDK cannot read the key type
+	// or the curve of such a method. Thus no key fits it.
 	return false
+}
+
+// sessionSigningMethods is a copy of the method list of the JWT library. The
+// library has one method list for the process, and jwt.RegisterSigningMethod
+// changes that list. Go makes the copy one time, when it initializes this
+// package. After that time, the SDK only reads the copy.
+//
+// The SDK selects the key with a method of the copy, and the library verifies
+// the signature with that method. Thus the SDK does not use a method that a
+// package puts into the list of the library after that time. The library
+// still reads its list for each token. It rejects the token if its list has
+// no method for the alg header member at that time.
+var sessionSigningMethods = copySessionSigningMethods()
+
+// copySessionSigningMethods returns the methods that the method list of the
+// JWT library has at the time of the call. The names come from
+// jwt.GetAlgorithms, and not from a list of names in the SDK.
+//
+// For each name, that list has a function that a package gave to
+// jwt.RegisterSigningMethod. A call of jwt.GetSigningMethod calls that
+// function. Thus copySessionSigningMethods calls each function of the list
+// one time.
+//
+// Such a function can panic. Go initializes this package when the program
+// starts, and a panic at that time stops the program. Thus a deferred call of
+// recover stops the panic. The result then has no method for that name.
+func copySessionSigningMethods() map[string]jwt.SigningMethod {
+	methods := make(map[string]jwt.SigningMethod)
+	for _, alg := range jwt.GetAlgorithms() {
+		func() {
+			defer func() { _ = recover() }()
+			methods[alg] = jwt.GetSigningMethod(alg)
+		}()
+	}
+	return methods
 }
 
 type cachedSessionJWKS struct {
@@ -285,11 +322,11 @@ func (c *Client) fetchSessionJWKS(ctx context.Context) (map[string]*sessionSigni
 		}
 		entry.keys = append(entry.keys, sessionSigningKey{key: key, alg: jwk.Alg})
 	}
-	// The algorithms come from the JWT library, and not from a list in the
-	// SDK. An algorithm can use a key ID if exactly one key of that ID fits
-	// the algorithm. A key ID that no algorithm can use is an unknown key ID.
-	// Examples are a key whose alg member does not fit its key type, and two
-	// keys of one type with no alg member.
+	// The algorithms come from sessionSigningMethods, and not from a list of
+	// names in the SDK source code. An algorithm can use a key ID if exactly
+	// one key of that ID fits the algorithm. A key ID that no algorithm can use
+	// is an unknown key ID. Examples are a key whose alg member does not fit
+	// its key type, and two keys of one type with no alg member.
 	//
 	// If two or more keys fit one algorithm, a token with that algorithm and
 	// that key ID is not valid. The key set stays usable for each other token.
@@ -298,8 +335,7 @@ func (c *Client) fetchSessionJWKS(ctx context.Context) (map[string]*sessionSigni
 	// fit an RSASSA-PKCS1-v1_5 method with SHA-256.
 	for kid, entry := range keys {
 		usable := false
-		for _, alg := range jwt.GetAlgorithms() {
-			method := jwt.GetSigningMethod(alg)
+		for alg, method := range sessionSigningMethods {
 			_, count := entry.keyFor(method, alg)
 			if pkcs1, ok := method.(*jwt.SigningMethodRSA); ok && pkcs1.Hash == crypto.SHA256 && count > 1 {
 				return nil, errors.New("workos: duplicate JWT signing key ID")
@@ -480,11 +516,16 @@ func (s *Session) verifyAccessToken(ctx context.Context, token string, fetch boo
 	if s.client == nil || s.client.clientID == "" {
 		return nil, errors.New("workos: a client configured with WithClientID is required for session authentication")
 	}
-	// The JWT library reads the token, gets the signing method for the alg
-	// header member and verifies the signature. The SDK gives it no list of
-	// algorithm names. The key function gives it the key that the JWKS has for
-	// the key ID of the token, and no other key. Thus the token cannot supply
-	// a key: the jwk, jku, x5u and x5c header members have no effect.
+	// The JWT library reads the token. It rejects the token if its method list
+	// has no method for the alg header member. Then it calls the key function.
+	// The SDK gives the library no list of algorithm names.
+	//
+	// The key function gives the library the signing method that
+	// sessionSigningMethods has for the alg header member. It also gives it
+	// the key that the JWKS has for the key ID of the token, and no other key.
+	// The library verifies the signature with that method and that key. Thus
+	// the token cannot supply a key: the jwk, jku, x5u and x5c header members
+	// have no effect.
 	var payload sessionTokenClaims
 	var keyErr error
 	_, err := jwt.NewParser(jwt.WithoutClaimsValidation()).ParseWithClaims(token, &payload, func(parsed *jwt.Token) (any, error) {
@@ -536,6 +577,9 @@ func (s *Session) verifyAccessToken(ctx context.Context, token string, fetch boo
 // key for parsed, a token whose signature the library did not verify yet. The
 // result is a public key of an asymmetric type or an error. It is never a
 // symmetric key, thus a MAC token and an unsigned token cannot verify.
+//
+// If sessionKey returns a key, it also sets the Method member of parsed to
+// the method that sessionSigningMethods has for the alg of the token.
 func (s *Session) sessionKey(ctx context.Context, parsed *jwt.Token, fetch bool) (crypto.PublicKey, error) {
 	alg, _ := parsed.Header["alg"].(string)
 	kid, _ := parsed.Header["kid"].(string)
@@ -543,10 +587,15 @@ func (s *Session) sessionKey(ctx context.Context, parsed *jwt.Token, fetch bool)
 	// extension, thus a token with this member is not valid (RFC 7515
 	// section 4.1.11).
 	_, crit := parsed.Header["crit"]
-	// No key fits a MAC method or the method for unsigned tokens. Reject such
-	// a token here, before a JWKS request.
-	_, mac := parsed.Method.(*jwt.SigningMethodHMAC)
-	if mac || parsed.Method == jwt.SigningMethodNone || kid == "" || crit {
+	// The method comes from the copy, and not from parsed.Method. The copy has
+	// no method for a name that a package added to the list of the library
+	// after Go initialized this package. It also has no method for a name
+	// whose function panicked at that time. No key fits a MAC method or the
+	// method for unsigned tokens. Reject each such token here, before a JWKS
+	// request.
+	method := sessionSigningMethods[alg]
+	_, mac := method.(*jwt.SigningMethodHMAC)
+	if method == nil || mac || method == jwt.SigningMethodNone || kid == "" || crit {
 		return nil, errors.New("workos: unsupported JWT header")
 	}
 	var keys *sessionSigningKeys
@@ -563,9 +612,13 @@ func (s *Session) sessionKey(ctx context.Context, parsed *jwt.Token, fetch bool)
 	}
 	// The key ID selects the keys. Exactly one of them must fit the signing
 	// method and the alg of the token.
-	key, count := keys.keyFor(parsed.Method, alg)
+	key, count := keys.keyFor(method, alg)
 	if count != 1 {
 		return nil, errors.New("workos: JWT algorithm does not match its signing key")
 	}
+	// The library reads parsed.Method after this function returns, and it
+	// calls the Verify function of that method. Thus set parsed.Method to the
+	// method of the copy.
+	parsed.Method = method
 	return key, nil
 }
