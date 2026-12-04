@@ -147,6 +147,62 @@ func TestSSOPKCECodeExchange_APIKeyClientSendsTheKeyAsClientSecret(t *testing.T)
 	}, sentBody(t, api, 1))
 }
 
+// The generated sign-in methods ask the client for the secret. A workload
+// identity client is refused before the provider, the token endpoint, or
+// the API is called.
+func TestGeneratedSignIn_WorkloadIdentityClientIsRefusedBeforeAnyRequest(t *testing.T) {
+	endpoint := newTokenEndpoint(t, nil)
+	api := newAPIMock(t, respondWith(authenticateResponse))
+	var providerCalls atomic.Int32
+	creds := newTestCredentials(t, endpoint, assertion("assertion-1", &providerCalls))
+	client := newWIFClient(creds, api, WithClientID("client_123"))
+
+	t.Run("AuthenticateWithPassword", func(t *testing.T) {
+		result, err := client.UserManagement().AuthenticateWithPassword(context.Background(), &UserManagementAuthenticateWithPasswordParams{
+			Email:    "test@example.com",
+			Password: "password",
+		})
+
+		require.EqualError(t, err, clientSecretRefusal("AuthenticateWithPassword"))
+		require.Nil(t, result)
+	})
+
+	t.Run("GetProfileAndToken", func(t *testing.T) {
+		code := "auth_code_xyz"
+		result, err := client.SSO().GetProfileAndToken(context.Background(), &SSOGetProfileAndTokenParams{Code: &code})
+
+		require.EqualError(t, err, clientSecretRefusal("GetProfileAndToken"))
+		require.Nil(t, result)
+	})
+
+	require.Zero(t, providerCalls.Load(), "provider count")
+	require.Zero(t, endpoint.count(), "exchange count")
+	require.Zero(t, api.count(), "API requests")
+}
+
+// An API key client sends its key as client_secret through the generated
+// sign-in methods, as before.
+func TestGeneratedSignIn_APIKeyClientSendsTheKeyAsClientSecret(t *testing.T) {
+	api := newAPIMock(t, respondWith(authenticateResponse))
+	client := NewClient("sk_test_static", WithClientID("client_123"), WithBaseURL(api.server.URL))
+
+	result, err := client.UserManagement().AuthenticateWithPassword(context.Background(), &UserManagementAuthenticateWithPasswordParams{
+		Email:    "test@example.com",
+		Password: "password",
+	})
+
+	require.NoError(t, err)
+	require.Equal(t, "access_tok_abc", result.AccessToken)
+	require.Equal(t, 1, api.count(), "API requests")
+	require.Equal(t, map[string]any{
+		"grant_type":    "password",
+		"email":         "test@example.com",
+		"password":      "password",
+		"client_id":     "client_123",
+		"client_secret": "sk_test_static",
+	}, sentBody(t, api, 1))
+}
+
 // A public client has a client ID and no API key. Its PKCE flows send the
 // code verifier and no client secret: the SSO exchange through the
 // hand-written helper, the AuthKit exchange through the generated

@@ -101,7 +101,11 @@ func (s *UserManagementService) AuthenticateWithPassword(ctx context.Context, pa
 		Password:  params.Password,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithPassword")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.InvitationToken = params.InvitationToken
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
@@ -109,7 +113,7 @@ func (s *UserManagementService) AuthenticateWithPassword(ctx context.Context, pa
 	body.SignalsID = params.SignalsID
 	body.RadarAuthAttemptID = params.RadarAuthAttemptID
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +159,11 @@ func (s *UserManagementService) AuthenticateWithCode(ctx context.Context, params
 		Code:      params.Code,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithCode")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.CodeVerifier = params.CodeVerifier
 	body.InvitationToken = params.InvitationToken
 	body.IPAddress = params.IPAddress
@@ -163,7 +171,7 @@ func (s *UserManagementService) AuthenticateWithCode(ctx context.Context, params
 	body.UserAgent = params.UserAgent
 	body.SignalsID = params.SignalsID
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -203,13 +211,17 @@ func (s *UserManagementService) AuthenticateWithRefreshToken(ctx context.Context
 		RefreshToken: params.RefreshToken,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithRefreshToken")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.OrganizationID = params.OrganizationID
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -256,14 +268,18 @@ func (s *UserManagementService) AuthenticateWithMagicAuth(ctx context.Context, p
 		Email:     params.Email,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithMagicAuth")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.InvitationToken = params.InvitationToken
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	body.RadarAuthAttemptID = params.RadarAuthAttemptID
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -304,12 +320,16 @@ func (s *UserManagementService) AuthenticateWithEmailVerification(ctx context.Co
 		PendingAuthenticationToken: params.PendingAuthenticationToken,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithEmailVerification")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -348,12 +368,16 @@ func (s *UserManagementService) AuthenticateWithTOTP(ctx context.Context, params
 		AuthenticationChallengeID:  params.AuthenticationChallengeID,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithTOTP")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -394,12 +418,16 @@ func (s *UserManagementService) AuthenticateWithOrganizationSelection(ctx contex
 		OrganizationID:             params.OrganizationID,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithOrganizationSelection")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -484,12 +512,16 @@ func (s *UserManagementService) AuthenticateWithRadarEmailChallenge(ctx context.
 		PendingAuthenticationToken: params.PendingAuthenticationToken,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithRadarEmailChallenge")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -536,14 +568,18 @@ func (s *UserManagementService) AuthenticateWithRadarSmsChallenge(ctx context.Co
 		PendingAuthenticationToken: params.PendingAuthenticationToken,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithRadarSmsChallenge")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.VerificationID = params.VerificationID
 	body.PhoneNumber = params.PhoneNumber
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
