@@ -182,6 +182,104 @@ was canceled), `Authenticate` returns `Reason: "jwks_unavailable"` and an error
 matching `workos.ErrSigningKeyUnavailable`. The token was not judged, so keep
 the session cookie and retry instead of signing the user out.
 
+### Session Cookies Larger Than 4096 Bytes
+
+A browser does not store a cookie that is larger than 4096 bytes. A sealed
+session with a large access token (for example a token with many claims) can
+be larger. `SplitSessionCookie`, `JoinSessionCookie` and `SessionCookieNames`
+let an application keep one sealed session in more than one cookie. If the
+session fits in one cookie, `SplitSessionCookie` gives that one cookie. If it
+does not fit, `SplitSessionCookie` gives chunk cookies (`wos-session_0`,
+`wos-session_1` and so on) and a head cookie (`wos-session`) with the count of
+chunk cookies. The functions do not read or write HTTP cookies. They do not
+seal, unseal or verify a session.
+
+```go
+const cookieName = "wos-session"
+
+// The cookies and the cookie names of the request. If a name occurs two
+// times, the first one counts.
+cookies := map[string]string{}
+var names []string
+for _, cookie := range r.Cookies() {
+	if _, ok := cookies[cookie.Name]; !ok {
+		cookies[cookie.Name] = cookie.Value
+		names = append(names, cookie.Name)
+	}
+}
+
+// Read path. session.Authenticate verifies the access token of the session.
+sealed, ok := workos.JoinSessionCookie(cookieName, cookies)
+if !ok {
+	// The request has no session.
+	return
+}
+session := workos.NewSession(client, sealed, cookiePassword)
+authResult, err := session.Authenticate()
+// Examine err and authResult as the example above shows.
+
+// Write path, for example after session.Refresh.
+result, err := workos.SplitSessionCookie(cookieName, refreshed.SealedSession, names, maxTotalSize)
+if err != nil {
+	// Write no session cookie.
+	return
+}
+for _, stale := range result.StaleNames {
+	http.SetCookie(w, &http.Cookie{Name: stale, Path: "/", MaxAge: -1, Secure: true})
+}
+for _, cookie := range result.Cookies {
+	http.SetCookie(w, &http.Cookie{
+		Name: cookie.Name, Value: cookie.Value,
+		Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// Logout.
+for _, stale := range workos.SessionCookieNames(cookieName, names) {
+	http.SetCookie(w, &http.Cookie{Name: stale, Path: "/", MaxAge: -1, Secure: true})
+}
+```
+
+The functions do not make the session smaller. The browser sends all cookies of
+the session in one `Cookie` request header, and the server sends them in
+`Set-Cookie` response headers. A server and a proxy have limits for the size of
+these headers. If a request is larger than the limit, the server refuses it
+before the application runs, and the application cannot delete the cookies.
+
+- Give `maxTotalSize`: the largest size that all cookies of the session can
+  have together. Calculate it from the header limits of the server and of each
+  proxy. The documentation of `SplitSessionCookie` gives the calculation.
+- Delete each cookie in `StaleNames` in the same response that writes
+  `Cookies`. `SplitSessionCookie` counts only the cookies in `Cookies`. If
+  stale chunk cookies stay, the next `Cookie` header can be larger than the
+  limit of the server. Stale chunk cookies can also be a full copy of the
+  earlier sealed session. If they stay and the browser later has the head
+  cookie of that session, `JoinSessionCookie` gives the earlier session.
+- If `SplitSessionCookie` gives an error, write no session cookie. The browser
+  then keeps the cookies of the earlier session. If the sealed session is from
+  a new sign-in, delete them with `SessionCookieNames`. The earlier session
+  can be the session of a different user. In each other condition, the
+  application can delete them, and the user must then sign in again. The
+  application can also keep the earlier session.
+- Write each cookie of the session with the same attributes. Delete a cookie
+  with the same Path and Domain. A cookie whose name starts with `__Host-` or
+  `__Secure-` also needs the Secure attribute in the deletion. The attributes
+  of one cookie must fit in 160 bytes.
+
+An application version without these functions cannot read a session in chunk
+cookies. If the application has more than one instance, deploy in two steps:
+
+1. Deploy a version that reads the session with `JoinSessionCookie` and that
+   writes the sealed session in one cookie, as before. When this version
+   writes that cookie, it deletes each other name that `SessionCookieNames`
+   gives. On logout, it deletes each name that `SessionCookieNames` gives.
+2. When each instance runs that version, deploy the version that writes the
+   session with `SplitSessionCookie`.
+
+Roll back only to the version of step 1. An older version writes the head
+cookie and does not delete the chunk cookies. The `Cookie` header can then be
+larger than the limit of the server.
+
 ## Vault
 
 Store and retrieve encrypted key-value data with client-side encryption:
