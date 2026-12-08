@@ -23,6 +23,7 @@ const (
 	ErrorBodyCodeApplicationConsentRequired                    ErrorBodyCode = "application_consent_required"
 	ErrorBodyCodeAuthMethodDisabled                            ErrorBodyCode = "auth_method_disabled"
 	ErrorBodyCodeAuthMethodMismatch                            ErrorBodyCode = "auth_method_mismatch"
+	ErrorBodyCodeAuthMethodNotAllowed                          ErrorBodyCode = "auth_method_not_allowed"
 	ErrorBodyCodeAuthenticationMethodNotAllowed                ErrorBodyCode = "authentication_method_not_allowed"
 	ErrorBodyCodeAuthorizationResourceExternalIDConflict       ErrorBodyCode = "authorization_resource_external_id_conflict"
 	ErrorBodyCodeBadRequest                                    ErrorBodyCode = "bad_request"
@@ -49,6 +50,7 @@ const (
 	ErrorBodyCodeConnectionTypeNotUpdatable                    ErrorBodyCode = "connection_type_not_updatable"
 	ErrorBodyCodeConnectionTypeOrOptionsRequired               ErrorBodyCode = "connection_type_or_options_required"
 	ErrorBodyCodeDailyQuotaExceeded                            ErrorBodyCode = "daily_quota_exceeded"
+	ErrorBodyCodeDefaultRedirectURIRequired                    ErrorBodyCode = "default_redirect_uri_required"
 	ErrorBodyCodeDirectorySyncDisabled                         ErrorBodyCode = "directory_sync_disabled"
 	ErrorBodyCodeDirectorySyncInProgress                       ErrorBodyCode = "directory_sync_in_progress"
 	ErrorBodyCodeDirectorySyncRateLimited                      ErrorBodyCode = "directory_sync_rate_limited"
@@ -59,6 +61,7 @@ const (
 	ErrorBodyCodeDomainAlreadyVerified                         ErrorBodyCode = "domain_already_verified"
 	ErrorBodyCodeDuplicateEndpoint                             ErrorBodyCode = "duplicate_endpoint"
 	ErrorBodyCodeDuplicateGroupRoleAssignment                  ErrorBodyCode = "duplicate_group_role_assignment"
+	ErrorBodyCodeDuplicateLogoutURI                            ErrorBodyCode = "duplicate_logout_uri"
 	ErrorBodyCodeEmailAlreadyInUse                             ErrorBodyCode = "email_already_in_use"
 	ErrorBodyCodeEmailAlreadyInvited                           ErrorBodyCode = "email_already_invited"
 	ErrorBodyCodeEmailAlreadyInvitedToOrganization             ErrorBodyCode = "email_already_invited_to_organization"
@@ -86,6 +89,7 @@ const (
 	ErrorBodyCodeExternalAuthSessionAlreadyCompleted           ErrorBodyCode = "external_auth_session_already_completed"
 	ErrorBodyCodeExternalIDAlreadyInUse                        ErrorBodyCode = "external_id_already_in_use"
 	ErrorBodyCodeExternalIDAlreadyUsed                         ErrorBodyCode = "external_id_already_used"
+	ErrorBodyCodeGrantRevoked                                  ErrorBodyCode = "grant_revoked"
 	ErrorBodyCodeGroupMembershipLimitExceeded                  ErrorBodyCode = "group_membership_limit_exceeded"
 	ErrorBodyCodeGroupMembershipUpdateOverlap                  ErrorBodyCode = "group_membership_update_overlap"
 	ErrorBodyCodeGroupRoleAssignmentUpdateOverlap              ErrorBodyCode = "group_role_assignment_update_overlap"
@@ -102,6 +106,7 @@ const (
 	ErrorBodyCodeInvalidIssuerMetadata                         ErrorBodyCode = "invalid_issuer_metadata"
 	ErrorBodyCodeInvalidIssuerURL                              ErrorBodyCode = "invalid_issuer_url"
 	ErrorBodyCodeInvalidLocale                                 ErrorBodyCode = "invalid_locale"
+	ErrorBodyCodeInvalidLogoutURI                              ErrorBodyCode = "invalid_logout_uri"
 	ErrorBodyCodeInvalidMetadata                               ErrorBodyCode = "invalid_metadata"
 	ErrorBodyCodeInvalidOneTimeCode                            ErrorBodyCode = "invalid_one_time_code"
 	ErrorBodyCodeInvalidOrganization                           ErrorBodyCode = "invalid_organization"
@@ -116,6 +121,7 @@ const (
 	ErrorBodyCodeInvalidState                                  ErrorBodyCode = "invalid_state"
 	ErrorBodyCodeInvalidURL                                    ErrorBodyCode = "invalid_url"
 	ErrorBodyCodeInvalidUserAccessToken                        ErrorBodyCode = "invalid_user_access_token"
+	ErrorBodyCodeInvalidWildcardLogoutURI                      ErrorBodyCode = "invalid_wildcard_logout_uri"
 	ErrorBodyCodeInvitationEmailNotSent                        ErrorBodyCode = "invitation_email_not_sent"
 	ErrorBodyCodeInviteAccepted                                ErrorBodyCode = "invite_accepted"
 	ErrorBodyCodeInviteExpired                                 ErrorBodyCode = "invite_expired"
@@ -161,6 +167,7 @@ const (
 	ErrorBodyCodePermissionSlugConflict                        ErrorBodyCode = "permission_slug_conflict"
 	ErrorBodyCodePhoneNumberRequired                           ErrorBodyCode = "phone_number_required"
 	ErrorBodyCodeProductionFeatureRequiresBilling              ErrorBodyCode = "production_feature_requires_billing"
+	ErrorBodyCodeProtectedResourceInUse                        ErrorBodyCode = "protected_resource_in_use"
 	ErrorBodyCodeRadarChallenge                                ErrorBodyCode = "radar_challenge"
 	ErrorBodyCodeRadarEmailChallenge                           ErrorBodyCode = "radar_email_challenge"
 	ErrorBodyCodeRadarSignUpChallenge                          ErrorBodyCode = "radar_sign_up_challenge"
@@ -199,6 +206,7 @@ const (
 	ErrorBodyCodeUserNotMemberOfOrganization                   ErrorBodyCode = "user_not_member_of_organization"
 	ErrorBodyCodeUserSessionEnded                              ErrorBodyCode = "user_session_ended"
 	ErrorBodyCodeVerificationIDRequired                        ErrorBodyCode = "verification_id_required"
+	ErrorBodyCodeWildcardDefaultRedirectURINotAllowed          ErrorBodyCode = "wildcard_default_redirect_uri_not_allowed"
 	ErrorBodyCodeWrongAccount                                  ErrorBodyCode = "wrong_account"
 )
 
@@ -303,6 +311,7 @@ type CustomProviderDefinitionAuthenticateVia string
 const (
 	CustomProviderDefinitionAuthenticateViaRequestBody     CustomProviderDefinitionAuthenticateVia = "request_body"
 	CustomProviderDefinitionAuthenticateViaBasicAuthHeader CustomProviderDefinitionAuthenticateVia = "basic_auth_header"
+	CustomProviderDefinitionAuthenticateViaNone            CustomProviderDefinitionAuthenticateVia = "none"
 )
 
 // CreateDataIntegrationOwnership represents create data integration ownership values.
@@ -494,6 +503,8 @@ const (
 	CreateWebhookEndpointEventsAgentBlueprintCreated                       CreateWebhookEndpointEvents = "agent.blueprint.created"
 	CreateWebhookEndpointEventsAgentBlueprintDeleted                       CreateWebhookEndpointEvents = "agent.blueprint.deleted"
 	CreateWebhookEndpointEventsAgentBlueprintUpdated                       CreateWebhookEndpointEvents = "agent.blueprint.updated"
+	CreateWebhookEndpointEventsAgentIdentityDeleted                        CreateWebhookEndpointEvents = "agent.identity.deleted"
+	CreateWebhookEndpointEventsAgentIdentityMerged                         CreateWebhookEndpointEvents = "agent.identity.merged"
 	CreateWebhookEndpointEventsAgentInstanceCreated                        CreateWebhookEndpointEvents = "agent.instance.created"
 	CreateWebhookEndpointEventsAgentInstanceDeleted                        CreateWebhookEndpointEvents = "agent.instance.deleted"
 	CreateWebhookEndpointEventsAgentInstanceSessionCreated                 CreateWebhookEndpointEvents = "agent.instance.session.created"
@@ -605,6 +616,9 @@ const (
 	CreateWebhookEndpointEventsPipesConnectedAccountConnectionFailed       CreateWebhookEndpointEvents = "pipes.connected_account.connection_failed"
 	CreateWebhookEndpointEventsPipesConnectedAccountDisconnected           CreateWebhookEndpointEvents = "pipes.connected_account.disconnected"
 	CreateWebhookEndpointEventsPipesConnectedAccountReauthorizationNeeded  CreateWebhookEndpointEvents = "pipes.connected_account.reauthorization_needed"
+	CreateWebhookEndpointEventsProtectedResourceCreated                    CreateWebhookEndpointEvents = "protected_resource.created"
+	CreateWebhookEndpointEventsProtectedResourceDeleted                    CreateWebhookEndpointEvents = "protected_resource.deleted"
+	CreateWebhookEndpointEventsProtectedResourceUpdated                    CreateWebhookEndpointEvents = "protected_resource.updated"
 	CreateWebhookEndpointEventsSessionCreated                              CreateWebhookEndpointEvents = "session.created"
 	CreateWebhookEndpointEventsSessionRevoked                              CreateWebhookEndpointEvents = "session.revoked"
 	CreateWebhookEndpointEventsWaitlistUserApproved                        CreateWebhookEndpointEvents = "waitlist_user.approved"
@@ -718,6 +732,17 @@ const (
 	UserConnectedAccountImportErrorBodyCodeClientCredentialsNotConfigured UserConnectedAccountImportErrorBodyCode = "client_credentials_not_configured"
 )
 
+// VaultKeyProvider represents vault key provider values.
+type VaultKeyProvider string
+
+const (
+	VaultKeyProviderWosVault VaultKeyProvider = "wos_vault"
+	VaultKeyProviderAwsKms   VaultKeyProvider = "aws_kms"
+)
+
+// VaultKeySummaryProvider is an alias for VaultKeyProvider.
+type VaultKeySummaryProvider = VaultKeyProvider
+
 // AgentRegistrationStatus is an alias for AgentRegistrationCreatedDataStatus.
 type AgentRegistrationStatus = AgentRegistrationCreatedDataStatus
 
@@ -726,6 +751,19 @@ type AgentRegistrationKind = AgentRegistrationCreatedDataKind
 
 // ClaimViewResponseStatus is an alias for AgentRegistrationCreatedDataStatus.
 type ClaimViewResponseStatus = AgentRegistrationCreatedDataStatus
+
+// AgentBlueprintPermissionsEnforcement is an alias for AgentBlueprintCreatedDataPermissionsEnforcement.
+type AgentBlueprintPermissionsEnforcement = AgentBlueprintCreatedDataPermissionsEnforcement
+
+// AgentBlueprintAllowedAuthMethods represents agent blueprint allowed auth methods values.
+type AgentBlueprintAllowedAuthMethods string
+
+const (
+	AgentBlueprintAllowedAuthMethodsAPIKey            AgentBlueprintAllowedAuthMethods = "api_key"
+	AgentBlueprintAllowedAuthMethodsMcp               AgentBlueprintAllowedAuthMethods = "mcp"
+	AgentBlueprintAllowedAuthMethodsEma               AgentBlueprintAllowedAuthMethods = "ema"
+	AgentBlueprintAllowedAuthMethodsAgentRegistration AgentBlueprintAllowedAuthMethods = "agent_registration"
+)
 
 // AgentInstanceType is an alias for AgentBlueprintCreatedDataInvocableAsInstanceTypes.
 type AgentInstanceType = AgentBlueprintCreatedDataInvocableAsInstanceTypes
@@ -910,8 +948,27 @@ type PipeConnectedAccountAuthMethod = ConnectedAccountAuthMethod
 // PipeConnectedAccountState is an alias for ConnectedAccountInputState.
 type PipeConnectedAccountState = ConnectedAccountInputState
 
+// ProtectedResourceKind represents protected resource kind values.
+type ProtectedResourceKind string
+
+const (
+	ProtectedResourceKindMcp ProtectedResourceKind = "mcp"
+	ProtectedResourceKindAPI ProtectedResourceKind = "api"
+)
+
 // WaitlistUserState is an alias for UserManagementWaitlistsState.
 type WaitlistUserState = UserManagementWaitlistsState
+
+// AgentBlueprintCreatedDataPermissionsEnforcement represents agent blueprint created data permissions enforcement values.
+type AgentBlueprintCreatedDataPermissionsEnforcement string
+
+const (
+	AgentBlueprintCreatedDataPermissionsEnforcementRBAC   AgentBlueprintCreatedDataPermissionsEnforcement = "rbac"
+	AgentBlueprintCreatedDataPermissionsEnforcementStatic AgentBlueprintCreatedDataPermissionsEnforcement = "static"
+)
+
+// AgentBlueprintCreatedDataAllowedAuthMethods is an alias for AgentBlueprintAllowedAuthMethods.
+type AgentBlueprintCreatedDataAllowedAuthMethods = AgentBlueprintAllowedAuthMethods
 
 // AgentBlueprintCreatedDataScopedPermissionInstanceTypes is an alias for AgentBlueprintCreatedDataInvocableAsInstanceTypes.
 type AgentBlueprintCreatedDataScopedPermissionInstanceTypes = AgentBlueprintCreatedDataInvocableAsInstanceTypes
@@ -922,7 +979,14 @@ type AgentBlueprintCreatedDataInvocableAsInstanceTypes string
 const (
 	AgentBlueprintCreatedDataInvocableAsInstanceTypesDelegated  AgentBlueprintCreatedDataInvocableAsInstanceTypes = "delegated"
 	AgentBlueprintCreatedDataInvocableAsInstanceTypesAutonomous AgentBlueprintCreatedDataInvocableAsInstanceTypes = "autonomous"
+	AgentBlueprintCreatedDataInvocableAsInstanceTypesAnonymous  AgentBlueprintCreatedDataInvocableAsInstanceTypes = "anonymous"
 )
+
+// AgentBlueprintUpdatedDataPermissionsEnforcement is an alias for AgentBlueprintCreatedDataPermissionsEnforcement.
+type AgentBlueprintUpdatedDataPermissionsEnforcement = AgentBlueprintCreatedDataPermissionsEnforcement
+
+// AgentBlueprintUpdatedDataAllowedAuthMethods is an alias for AgentBlueprintAllowedAuthMethods.
+type AgentBlueprintUpdatedDataAllowedAuthMethods = AgentBlueprintAllowedAuthMethods
 
 // AgentBlueprintUpdatedDataScopedPermissionInstanceTypes is an alias for AgentBlueprintCreatedDataInvocableAsInstanceTypes.
 type AgentBlueprintUpdatedDataScopedPermissionInstanceTypes = AgentBlueprintCreatedDataInvocableAsInstanceTypes
@@ -963,6 +1027,60 @@ const (
 	AgentRegistrationCreatedDataMethodServiceAuth AgentRegistrationCreatedDataMethod = "service_auth"
 	AgentRegistrationCreatedDataMethodIDJag       AgentRegistrationCreatedDataMethod = "id_jag"
 )
+
+// ApplicationGrantCreatedDataKind represents application grant created data kind values.
+type ApplicationGrantCreatedDataKind string
+
+const (
+	ApplicationGrantCreatedDataKindConnect         ApplicationGrantCreatedDataKind = "connect"
+	ApplicationGrantCreatedDataKindConnectEma      ApplicationGrantCreatedDataKind = "connect_ema"
+	ApplicationGrantCreatedDataKindConnectM2M      ApplicationGrantCreatedDataKind = "connect_m2m"
+	ApplicationGrantCreatedDataKindConnectExchange ApplicationGrantCreatedDataKind = "connect_exchange"
+	ApplicationGrantCreatedDataKindAgentUser       ApplicationGrantCreatedDataKind = "agent_user"
+	ApplicationGrantCreatedDataKindAgentUserEma    ApplicationGrantCreatedDataKind = "agent_user_ema"
+	ApplicationGrantCreatedDataKindAgentAnonymous  ApplicationGrantCreatedDataKind = "agent_anonymous"
+)
+
+// ApplicationGrantCreatedDataApplicationActorKind represents application grant created data application actor kind values.
+type ApplicationGrantCreatedDataApplicationActorKind string
+
+const (
+	ApplicationGrantCreatedDataApplicationActorKindApplication            ApplicationGrantCreatedDataApplicationActorKind = "application"
+	ApplicationGrantCreatedDataApplicationActorKindUser                   ApplicationGrantCreatedDataApplicationActorKind = "user"
+	ApplicationGrantCreatedDataApplicationActorKindOrganizationMembership ApplicationGrantCreatedDataApplicationActorKind = "organization_membership"
+	ApplicationGrantCreatedDataApplicationActorKindAgent                  ApplicationGrantCreatedDataApplicationActorKind = "agent"
+)
+
+// ApplicationGrantCreatedDataApplicationAuthorizationKind represents application grant created data application authorization kind values.
+type ApplicationGrantCreatedDataApplicationAuthorizationKind string
+
+const (
+	ApplicationGrantCreatedDataApplicationAuthorizationKindAuthorizationCode  ApplicationGrantCreatedDataApplicationAuthorizationKind = "authorization_code"
+	ApplicationGrantCreatedDataApplicationAuthorizationKindDeviceCode         ApplicationGrantCreatedDataApplicationAuthorizationKind = "device_code"
+	ApplicationGrantCreatedDataApplicationAuthorizationKindLegacyRefreshToken ApplicationGrantCreatedDataApplicationAuthorizationKind = "legacy_refresh_token"
+	ApplicationGrantCreatedDataApplicationAuthorizationKindIdpConnection      ApplicationGrantCreatedDataApplicationAuthorizationKind = "idp_connection"
+	ApplicationGrantCreatedDataApplicationAuthorizationKindIssuerTrust        ApplicationGrantCreatedDataApplicationAuthorizationKind = "issuer_trust"
+	ApplicationGrantCreatedDataApplicationAuthorizationKindClientCredential   ApplicationGrantCreatedDataApplicationAuthorizationKind = "client_credential"
+	ApplicationGrantCreatedDataApplicationAuthorizationKindTokenExchange      ApplicationGrantCreatedDataApplicationAuthorizationKind = "token_exchange"
+	ApplicationGrantCreatedDataApplicationAuthorizationKindSession            ApplicationGrantCreatedDataApplicationAuthorizationKind = "session"
+	ApplicationGrantCreatedDataApplicationAuthorizationKindWorkOSAPIKey       ApplicationGrantCreatedDataApplicationAuthorizationKind = "workos_api_key"
+	ApplicationGrantCreatedDataApplicationAuthorizationKindAgentRegistration  ApplicationGrantCreatedDataApplicationAuthorizationKind = "agent_registration"
+)
+
+// ApplicationGrantCreatedDataAuthkitOAuthResourceKind represents application grant created data authkit OAuth resource kind values.
+type ApplicationGrantCreatedDataAuthkitOAuthResourceKind string
+
+const (
+	ApplicationGrantCreatedDataAuthkitOAuthResourceKindRegistered   ApplicationGrantCreatedDataAuthkitOAuthResourceKind = "registered"
+	ApplicationGrantCreatedDataAuthkitOAuthResourceKindEnvironment  ApplicationGrantCreatedDataAuthkitOAuthResourceKind = "environment"
+	ApplicationGrantCreatedDataAuthkitOAuthResourceKindUnregistered ApplicationGrantCreatedDataAuthkitOAuthResourceKind = "unregistered"
+)
+
+// ApplicationGrantDownscopedDataKind is an alias for ApplicationGrantCreatedDataKind.
+type ApplicationGrantDownscopedDataKind = ApplicationGrantCreatedDataKind
+
+// ApplicationGrantRevokedDataKind is an alias for ApplicationGrantCreatedDataKind.
+type ApplicationGrantRevokedDataKind = ApplicationGrantCreatedDataKind
 
 // AuthenticationRadarRiskDetectedDataAction represents authentication radar risk detected data action values.
 type AuthenticationRadarRiskDetectedDataAction string
@@ -1443,6 +1561,9 @@ type DataIntegrationCredentialsResponseError = DataIntegrationAccessTokenRespons
 // DataIntegrationCredentialsResponseWithErrorError is an alias for DataIntegrationAccessTokenResponseError.
 type DataIntegrationCredentialsResponseWithErrorError = DataIntegrationAccessTokenResponseError
 
+// ProtectedResourcePermissionKind is an alias for AgentBlueprintCreatedDataPermissionsEnforcement.
+type ProtectedResourcePermissionKind = AgentBlueprintCreatedDataPermissionsEnforcement
+
 // RadarDetectionListType represents radar detection list type values.
 type RadarDetectionListType string
 
@@ -1735,11 +1856,26 @@ type AgentBlueprintScopedPermissionInstanceTypes = AgentBlueprintCreatedDataInvo
 // AgentBlueprintInvocableAsInstanceTypes is an alias for AgentBlueprintCreatedDataInvocableAsInstanceTypes.
 type AgentBlueprintInvocableAsInstanceTypes = AgentBlueprintCreatedDataInvocableAsInstanceTypes
 
+// ClaimViewResponseAgentProfilePermissionsEnforcement is an alias for AgentBlueprintCreatedDataPermissionsEnforcement.
+type ClaimViewResponseAgentProfilePermissionsEnforcement = AgentBlueprintCreatedDataPermissionsEnforcement
+
+// AgentBlueprintsCreateRequestPermissionsEnforcement is an alias for AgentBlueprintCreatedDataPermissionsEnforcement.
+type AgentBlueprintsCreateRequestPermissionsEnforcement = AgentBlueprintCreatedDataPermissionsEnforcement
+
+// AgentBlueprintsCreateRequestAllowedAuthMethods is an alias for AgentBlueprintAllowedAuthMethods.
+type AgentBlueprintsCreateRequestAllowedAuthMethods = AgentBlueprintAllowedAuthMethods
+
 // AgentBlueprintsCreateRequestPermissionInstanceTypes is an alias for AgentBlueprintCreatedDataInvocableAsInstanceTypes.
 type AgentBlueprintsCreateRequestPermissionInstanceTypes = AgentBlueprintCreatedDataInvocableAsInstanceTypes
 
 // AgentBlueprintsCreateRequestInvocableAsInstanceTypes is an alias for AgentBlueprintCreatedDataInvocableAsInstanceTypes.
 type AgentBlueprintsCreateRequestInvocableAsInstanceTypes = AgentBlueprintCreatedDataInvocableAsInstanceTypes
+
+// AgentBlueprintsUpdateRequestPermissionsEnforcement is an alias for AgentBlueprintCreatedDataPermissionsEnforcement.
+type AgentBlueprintsUpdateRequestPermissionsEnforcement = AgentBlueprintCreatedDataPermissionsEnforcement
+
+// AgentBlueprintsUpdateRequestAllowedAuthMethods is an alias for AgentBlueprintAllowedAuthMethods.
+type AgentBlueprintsUpdateRequestAllowedAuthMethods = AgentBlueprintAllowedAuthMethods
 
 // AgentBlueprintsUpdateRequestPermissionInstanceTypes is an alias for AgentBlueprintCreatedDataInvocableAsInstanceTypes.
 type AgentBlueprintsUpdateRequestPermissionInstanceTypes = AgentBlueprintCreatedDataInvocableAsInstanceTypes
@@ -1805,6 +1941,18 @@ type DataIntegrationsUpsertClientCredentialsRequestConnectionOwner = CreateDataI
 
 // DataIntegrationsVendCredentialsRequestConnectionOwner is an alias for CreateDataIntegrationOwnership.
 type DataIntegrationsVendCredentialsRequestConnectionOwner = CreateDataIntegrationOwnership
+
+// ProtectedResourcesCreateRequestKind is an alias for ProtectedResourceKind.
+type ProtectedResourcesCreateRequestKind = ProtectedResourceKind
+
+// ProtectedResourcesCreateRequestPermissionKind is an alias for AgentBlueprintCreatedDataPermissionsEnforcement.
+type ProtectedResourcesCreateRequestPermissionKind = AgentBlueprintCreatedDataPermissionsEnforcement
+
+// ProtectedResourcesLinkPermissionsRequestPermissionKind is an alias for AgentBlueprintCreatedDataPermissionsEnforcement.
+type ProtectedResourcesLinkPermissionsRequestPermissionKind = AgentBlueprintCreatedDataPermissionsEnforcement
+
+// ProtectedResourcesLinkPermissionRequestKind is an alias for AgentBlueprintCreatedDataPermissionsEnforcement.
+type ProtectedResourcesLinkPermissionRequestKind = AgentBlueprintCreatedDataPermissionsEnforcement
 
 // RadarStandaloneAssessRequestAuthMethod represents radar standalone assess request auth method values.
 type RadarStandaloneAssessRequestAuthMethod string
@@ -1951,9 +2099,6 @@ const (
 
 // PipesOwnership is an alias for CreateDataIntegrationOwnership.
 type PipesOwnership = CreateDataIntegrationOwnership
-
-// PipesProviderOwnership is an alias for CreateDataIntegrationOwnership.
-type PipesProviderOwnership = CreateDataIntegrationOwnership
 
 // RadarListType is an alias for RadarDetectionListType.
 type RadarListType = RadarDetectionListType
