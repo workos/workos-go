@@ -40,7 +40,7 @@ func TestWIF_GCP_01_RequestsIdentityTokenForAudience(t *testing.T) {
 		_, _ = w.Write([]byte("gcp-jwt\n"))
 	})
 
-	token, err := New(testAudience)(context.Background())
+	token, err := New()(context.Background(), testAudience)
 	if err != nil {
 		t.Fatalf("provider failed: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestWIF_GCP_02_BadResponseIsAnError(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			server := newMetadataServer(t, tc.respond)
 
-			_, err := New(testAudience)(context.Background())
+			_, err := New()(context.Background(), testAudience)
 
 			if err == nil {
 				t.Fatal("the provider succeeded")
@@ -123,7 +123,7 @@ func TestAudienceIsEscaped(t *testing.T) {
 		_, _ = w.Write([]byte("gcp-jwt"))
 	})
 
-	if _, err := New("urn:workos:api/v1?x=1&y=2")(context.Background()); err != nil {
+	if _, err := New()(context.Background(), "urn:workos:api/v1?x=1&y=2"); err != nil {
 		t.Fatalf("provider failed: %v", err)
 	}
 
@@ -141,7 +141,7 @@ func TestEmptyAudienceIsAnError(t *testing.T) {
 		_, _ = w.Write([]byte("gcp-jwt"))
 	})
 
-	if _, err := New("")(context.Background()); err == nil {
+	if _, err := New()(context.Background(), ""); err == nil {
 		t.Fatal("the provider succeeded with no audience")
 	}
 	if got := server.requests.Load(); got != 0 {
@@ -167,7 +167,7 @@ func TestWIF_GCP_03_TheRequestNeverUsesAProxy(t *testing.T) {
 	server := newMetadataServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("gcp-jwt"))
 	})
-	if token, err := New(testAudience)(context.Background()); err != nil || token != "gcp-jwt" {
+	if token, err := New()(context.Background(), testAudience); err != nil || token != "gcp-jwt" {
 		t.Fatalf("token = %q, err = %v; want gcp-jwt and no error", token, err)
 	}
 	if got := server.requests.Load(); got != 1 {

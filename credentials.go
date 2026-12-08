@@ -49,7 +49,6 @@ type CredentialSnapshot struct {
 //
 //	creds, err := workos.NewWorkloadIdentityCredentials(workos.WorkloadIdentityConfig{
 //		ClientID:              "client_01...",
-//		TokenURL:              "https://auth.example.com/oauth2/token",
 //		IdentityTokenProvider: workos.TokenFileProvider("/run/workos/identity-token"),
 //	})
 //	if err != nil {

@@ -53,7 +53,7 @@ func TestWIF_GHA_01_RequestsTokenForAudience(t *testing.T) {
 	})
 	setEnv(t, server.URL+"/token?api-version=2.0", "gha-request-token")
 
-	token, err := New(testAudience)(context.Background())
+	token, err := New()(context.Background(), testAudience)
 	if err != nil {
 		t.Fatalf("provider failed: %v", err)
 	}
@@ -98,7 +98,7 @@ func TestWIF_GHA_02_MissingEnvFailsWithPermissionHint(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			setEnv(t, tc.requestURL, tc.requestToken)
 
-			_, err := New(testAudience)(context.Background())
+			_, err := New()(context.Background(), testAudience)
 
 			if err == nil {
 				t.Fatal("the provider succeeded without its environment")
@@ -117,10 +117,10 @@ func TestProviderReadsEnvironmentOnEveryCall(t *testing.T) {
 	server := newTokenServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"value": "gha-jwt"}`))
 	})
-	provider := New(testAudience) // built before the environment is set
+	provider := New() // built before the environment is set
 	setEnv(t, server.URL+"/token", "gha-request-token")
 
-	if _, err := provider(context.Background()); err != nil {
+	if _, err := provider(context.Background(), testAudience); err != nil {
 		t.Fatalf("provider failed: %v", err)
 	}
 	// A request URL with no query string gets one.
@@ -164,7 +164,7 @@ func TestProviderFailures(t *testing.T) {
 			server := newTokenServer(t, tc.respond)
 			setEnv(t, server.URL+"/token?api-version=2.0", "gha-request-token")
 
-			_, err := New(testAudience)(context.Background())
+			_, err := New()(context.Background(), testAudience)
 
 			if err == nil {
 				t.Fatal("the provider succeeded")
@@ -188,7 +188,7 @@ func TestEmptyAudienceIsAnError(t *testing.T) {
 	})
 	setEnv(t, server.URL+"/token", "gha-request-token")
 
-	if _, err := New("")(context.Background()); err == nil {
+	if _, err := New()(context.Background(), ""); err == nil {
 		t.Fatal("the provider succeeded with no audience")
 	}
 	if got := server.requests.Load(); got != 0 {

@@ -24,6 +24,15 @@ const (
 	workloadIdentityGrantType       = "urn:ietf:params:oauth:grant-type:jwt-bearer"
 	workloadIdentityDefaultResource = "https://api.workos.com"
 
+	// workloadIdentityDefaultTokenURL is the WorkOS token endpoint. It is used
+	// when the configuration has no TokenURL.
+	workloadIdentityDefaultTokenURL = "https://signin.workos.com/oauth2/token"
+
+	// workloadIdentityAudiencePrefix comes before the client ID in the
+	// audience of a client. WorkOS derives the audience the same way and
+	// refuses an identity token that carries a different one.
+	workloadIdentityAudiencePrefix = "urn:workos:client:"
+
 	// A cached token is replaced once less than
 	// min(workloadIdentityMaxRefreshThreshold, lifetime/workloadIdentityRefreshDivisor)
 	// of its lifetime remains: 60 seconds, or 20% for a short-lived token.
@@ -49,14 +58,20 @@ const (
 type WorkloadIdentityConfig struct {
 	// ClientID is the M2M application's client ID. Required; no environment
 	// variable is read for it.
+	//
+	// The credentials also derive the audience of the identity token from it,
+	// "urn:workos:client:<ClientID>", and pass that audience to the
+	// IdentityTokenProvider. WorkOS derives the same audience and refuses a
+	// token that carries a different one.
 	ClientID string
 	// TokenURL is the token endpoint the identity token is exchanged at.
-	// Required. It must be an absolute https URL: the request carries the
-	// workload's identity token and the response carries the access token, so
-	// an http URL is rejected, including one for localhost or a loopback
-	// address. A URL that carries a user name or a password is rejected too.
-	// There is no built-in default and no environment variable is read for
-	// it.
+	// Optional. Defaults to "https://signin.workos.com/oauth2/token"; no
+	// environment variable is read for it.
+	//
+	// It must be an absolute https URL: the request carries the workload's
+	// identity token and the response carries the access token, so an http
+	// URL is rejected, including one for localhost or a loopback address. A
+	// URL that carries a user name or a password is rejected too.
 	TokenURL string
 	// EnvironmentID is the WorkOS environment the requests are expected to be
 	// for. Optional, and set only here: no environment variable is read for
@@ -75,6 +90,7 @@ type WorkloadIdentityConfig struct {
 	// environment variable is read for it. When empty, no scope is requested.
 	Scope string
 	// IdentityTokenProvider returns the workload's identity token. Required.
+	// The credentials call it with the audience they derive from ClientID.
 	IdentityTokenProvider IdentityTokenProvider
 	// HTTPClient sends the exchange request. Optional. The credentials use a
 	// copy of it that never follows redirects.
@@ -91,6 +107,7 @@ type WorkloadIdentityConfig struct {
 // identically. It is safe for concurrent use.
 type WorkloadIdentityCredentials struct {
 	clientID      string
+	audience      string // of the identity token; derived from clientID
 	tokenURL      string
 	environmentID string
 	resource      string
@@ -129,11 +146,15 @@ type workloadIdentityExchange struct {
 // carries a user name or a password. The error is a *WorkloadIdentityError
 // with the code "invalid_configuration".
 //
+// ClientID and IdentityTokenProvider are required. An empty TokenURL selects
+// the WorkOS token endpoint, "https://signin.workos.com/oauth2/token".
+//
 // The configuration cannot be changed afterwards; build a new value instead.
 func NewWorkloadIdentityCredentials(cfg WorkloadIdentityConfig) (*WorkloadIdentityCredentials, error) {
 	c := &WorkloadIdentityCredentials{
 		clientID:      cfg.ClientID,
-		tokenURL:      cfg.TokenURL,
+		audience:      workloadIdentityAudiencePrefix + cfg.ClientID,
+		tokenURL:      firstNonEmpty(cfg.TokenURL, workloadIdentityDefaultTokenURL),
 		environmentID: cfg.EnvironmentID,
 		resource:      firstNonEmpty(cfg.Resource, workloadIdentityDefaultResource),
 		scope:         cfg.Scope,
@@ -146,8 +167,6 @@ func NewWorkloadIdentityCredentials(cfg WorkloadIdentityConfig) (*WorkloadIdenti
 	switch {
 	case c.clientID == "":
 		return nil, invalidWorkloadIdentityConfiguration("ClientID is required")
-	case c.tokenURL == "":
-		return nil, invalidWorkloadIdentityConfiguration("TokenURL is required")
 	case c.provider == nil:
 		return nil, invalidWorkloadIdentityConfiguration("IdentityTokenProvider is required")
 	}
@@ -348,8 +367,9 @@ func (c *WorkloadIdentityCredentials) exchange(ctx context.Context) (string, tim
 	return "", 0, lastErr
 }
 
-// identityToken calls the provider and waits for it no longer than the
-// exchange deadline. A provider is asked to honor ctx, but one that does not,
+// identityToken calls the provider with the audience of the client and waits
+// for it no longer than the exchange deadline. A provider is asked to honor
+// ctx, but one that does not,
 // such as a read from a hung file system, must not hold the shared exchange
 // open: the in-flight state has to clear when the deadline passes. The call
 // is abandoned then, and its goroutine ends whenever the provider returns.
@@ -369,7 +389,7 @@ func (c *WorkloadIdentityCredentials) identityToken(ctx context.Context) (string
 				done <- result{err: fmt.Errorf("the identity token provider panicked: %v", r)}
 			}
 		}()
-		token, err := c.provider(ctx)
+		token, err := c.provider(ctx, c.audience)
 		done <- result{token: token, err: err}
 	}()
 

@@ -33,6 +33,11 @@ const (
 	wifClientID      = "client_wif_test"
 	wifEnvironmentID = "environment_wif_test"
 	wifWaitLimit     = 10 * time.Second
+
+	// wifAudience is the audience of the fixture client. It is written out
+	// here, not built from the SDK's prefix, so a change of the prefix fails
+	// the tests.
+	wifAudience = "urn:workos:client:client_wif_test"
 )
 
 // exchangeRecord is one POST the mock token endpoint received.
@@ -223,7 +228,7 @@ func newTestCredentials(t *testing.T, e *tokenEndpoint, provider IdentityTokenPr
 // assertion returns a callback provider that always returns the same
 // assertion and counts its calls: the provider count.
 func assertion(value string, calls *atomic.Int32) IdentityTokenProvider {
-	return func(context.Context) (string, error) {
+	return func(context.Context, string) (string, error) {
 		if calls != nil {
 			calls.Add(1)
 		}
@@ -679,7 +684,7 @@ func TestWIF_14_ExchangeRetries(t *testing.T) {
 		endpoint := newTokenEndpoint(t, nil)
 		api := newAPIMock(t, nil)
 		var providerCalls atomic.Int32
-		creds := newTestCredentials(t, endpoint, func(context.Context) (string, error) {
+		creds := newTestCredentials(t, endpoint, func(context.Context, string) (string, error) {
 			if providerCalls.Add(1) == 1 {
 				return "", errors.New("the identity service is not ready")
 			}
@@ -806,7 +811,7 @@ func TestWIF_17_TokensNeverAppearInErrorsOrLogs(t *testing.T) {
 		"a 500 until the retries run out": fail(secretProvider, func(_ *tokenEndpoint, _ int, w http.ResponseWriter) {
 			writeJSON(w, http.StatusInternalServerError, `{"message":"Internal Server Error"}`)
 		}, nil),
-		"a provider that fails": fail(func(context.Context) (string, error) {
+		"a provider that fails": fail(func(context.Context, string) (string, error) {
 			return "", errors.New("the identity service is unavailable")
 		}, nil, nil),
 		"a second 401 from the API": fail(secretProvider, func(_ *tokenEndpoint, _ int, w http.ResponseWriter) {
@@ -923,16 +928,19 @@ func TestWIF_20_CredentialsNeverFallBackToEnvironmentKey(t *testing.T) {
 		requireNoEnvironmentKey(t, api)
 	})
 
-	t.Run("credentials with no token URL are an error", func(t *testing.T) {
+	// A missing token URL is not an error: it selects the default. A token
+	// URL that is not https is the configuration that fails here.
+	t.Run("credentials with an invalid token URL are an error", func(t *testing.T) {
 		creds, err := NewWorkloadIdentityCredentials(WorkloadIdentityConfig{
 			ClientID:              wifClientID,
+			TokenURL:              "http://auth.example.com/oauth2/token",
 			EnvironmentID:         wifEnvironmentID,
 			IdentityTokenProvider: assertion("assertion-1", nil),
 		})
 
 		require.Nil(t, creds)
 		wifErr := requireWIFError(t, err, "invalid_configuration")
-		require.Equal(t, "TokenURL is required", wifErr.Description)
+		require.Equal(t, "TokenURL must be an absolute https URL", wifErr.Description)
 	})
 
 	t.Run("a failed exchange is an error", func(t *testing.T) {
@@ -983,7 +991,7 @@ func TestWIF_22_ProvidersAndNoEnvironmentDefaults(t *testing.T) {
 
 	t.Run("token from a callback", func(t *testing.T) {
 		endpoint := newTokenEndpoint(t, nil)
-		creds := newTestCredentials(t, endpoint, func(context.Context) (string, error) {
+		creds := newTestCredentials(t, endpoint, func(context.Context, string) (string, error) {
 			return "assertion-cb", nil
 		})
 
@@ -1037,16 +1045,51 @@ func TestWIF_22_ProvidersAndNoEnvironmentDefaults(t *testing.T) {
 
 	t.Run("the token URL does not default from the environment", func(t *testing.T) {
 		setEnvironment(t)
+		transport := &recordingTransport{}
 
 		creds, err := NewWorkloadIdentityCredentials(WorkloadIdentityConfig{
 			ClientID:              "client_explicit",
 			IdentityTokenProvider: assertion("assertion-1", nil),
+			HTTPClient:            &http.Client{Transport: transport},
 		})
+		require.NoError(t, err)
+		_, err = creds.Resolve(context.Background())
+		require.NoError(t, err)
 
-		require.Nil(t, creds)
-		wifErr := requireWIFError(t, err, "invalid_configuration")
-		require.Equal(t, "TokenURL is required", wifErr.Description)
+		require.Equal(t, []string{"https://signin.workos.com/oauth2/token"}, transport.requestURLs(),
+			"with no token URL, the POST goes to the built-in default and not to the URL in the environment")
 	})
+}
+
+// recordingTransport answers every request with the success response of the
+// token endpoint and records where the request went. No request leaves the
+// process, so a test can use the default token URL.
+type recordingTransport struct {
+	mu       sync.Mutex
+	requests []*http.Request
+}
+
+func (rt *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	rt.mu.Lock()
+	rt.requests = append(rt.requests, req)
+	rt.mu.Unlock()
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": {"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(`{"access_token":"access-1","token_type":"Bearer","expires_in":300}`)),
+		Request:    req,
+	}, nil
+}
+
+// requestURLs lists the URL of every request received.
+func (rt *recordingTransport) requestURLs() []string {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	urls := make([]string, 0, len(rt.requests))
+	for _, req := range rt.requests {
+		urls = append(urls, req.URL.String())
+	}
+	return urls
 }
 
 func TestWIF_23_CanceledWaiterDoesNotCancelSharedExchange(t *testing.T) {
@@ -1426,7 +1469,7 @@ func TestWIFExtra_AssertionIsRedactedFromTheOAuthError(t *testing.T) {
 func TestWIFExtra_ProviderFailuresLeaveNothingBehind(t *testing.T) {
 	endpoint := newTokenEndpoint(t, nil)
 	var calls atomic.Int32
-	creds := newTestCredentials(t, endpoint, func(context.Context) (string, error) {
+	creds := newTestCredentials(t, endpoint, func(context.Context, string) (string, error) {
 		switch n := calls.Add(1); {
 		case n <= int32(defaultMaxRetries)+1:
 			panic("boom") // every attempt of the first exchange
@@ -1484,7 +1527,6 @@ func TestWIFExtra_ConfigurationIsValidatedAtConstruction(t *testing.T) {
 		description string
 	}{
 		{"no client ID", func(cfg *WorkloadIdentityConfig) { cfg.ClientID = "" }, "ClientID is required"},
-		{"no token URL", func(cfg *WorkloadIdentityConfig) { cfg.TokenURL = "" }, "TokenURL is required"},
 		{"no provider", func(cfg *WorkloadIdentityConfig) { cfg.IdentityTokenProvider = nil }, "IdentityTokenProvider is required"},
 	}
 	for _, tc := range cases {
@@ -1652,18 +1694,18 @@ func TestWIFExtra_TokenProvidersRejectMissingTokens(t *testing.T) {
 
 	empty := filepath.Join(dir, "empty")
 	require.NoError(t, os.WriteFile(empty, []byte(" \n"), 0o600))
-	_, err := TokenFileProvider(empty)(ctx)
+	_, err := TokenFileProvider(empty)(ctx, wifAudience)
 	require.ErrorContains(t, err, "is empty")
 
-	_, err = TokenFileProvider(filepath.Join(dir, "missing"))(ctx)
+	_, err = TokenFileProvider(filepath.Join(dir, "missing"))(ctx, wifAudience)
 	require.ErrorIs(t, err, os.ErrNotExist)
 
 	t.Setenv("WIF_TEST_UNSET_TOKEN", "")
-	_, err = TokenEnvProvider("WIF_TEST_UNSET_TOKEN")(ctx)
+	_, err = TokenEnvProvider("WIF_TEST_UNSET_TOKEN")(ctx, wifAudience)
 	require.ErrorContains(t, err, "WIF_TEST_UNSET_TOKEN")
 
 	t.Setenv("WIF_TEST_BLANK_TOKEN", " \n")
-	_, err = TokenEnvProvider("WIF_TEST_BLANK_TOKEN")(ctx)
+	_, err = TokenEnvProvider("WIF_TEST_BLANK_TOKEN")(ctx, wifAudience)
 	require.ErrorContains(t, err, "WIF_TEST_BLANK_TOKEN")
 }
 
@@ -1680,6 +1722,93 @@ func TestWIFExtra_TokenEnvProviderTrimsWhitespace(t *testing.T) {
 	require.Equal(t, "assertion-env", endpoint.exchange(1).form.Get("assertion"))
 }
 
+// The token URL is optional. With none, the exchange goes to the WorkOS token
+// endpoint. A token URL in the configuration replaces it.
+func TestWIFExtra_TokenURLDefaultsToTheWorkOSTokenEndpoint(t *testing.T) {
+	cases := []struct {
+		name     string
+		tokenURL string
+		want     string
+	}{
+		{"no token URL", "", "https://signin.workos.com/oauth2/token"},
+		{"a token URL in the configuration", "https://auth.example.com/oauth2/token", "https://auth.example.com/oauth2/token"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			transport := &recordingTransport{}
+			creds, err := NewWorkloadIdentityCredentials(WorkloadIdentityConfig{
+				ClientID:              wifClientID,
+				TokenURL:              tc.tokenURL,
+				IdentityTokenProvider: assertion("assertion-1", nil),
+				HTTPClient:            &http.Client{Transport: transport},
+			})
+			require.NoError(t, err)
+
+			snapshot, err := creds.Resolve(context.Background())
+
+			require.NoError(t, err)
+			require.Equal(t, "Bearer access-1", snapshot.Headers.Get("Authorization"))
+			require.Equal(t, []string{tc.want}, transport.requestURLs())
+		})
+	}
+}
+
+// The credentials derive the audience of the identity token from the client
+// ID and call the provider with it, so a caller sets no audience. WorkOS
+// derives the same audience and refuses a token that carries a different one.
+func TestWIFExtra_ProviderReceivesTheAudienceOfTheClient(t *testing.T) {
+	// record returns a provider that keeps the audience of each call.
+	record := func(audiences *[]string, mu *sync.Mutex) IdentityTokenProvider {
+		return func(_ context.Context, audience string) (string, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			*audiences = append(*audiences, audience)
+			return "assertion-1", nil
+		}
+	}
+
+	t.Run("on every exchange attempt", func(t *testing.T) {
+		endpoint := newTokenEndpoint(t, func(e *tokenEndpoint, n int, w http.ResponseWriter) {
+			if n == 1 {
+				writeJSON(w, http.StatusServiceUnavailable, `{"error":"temporarily_unavailable"}`)
+				return
+			}
+			e.succeed(w)
+		})
+		var (
+			mu        sync.Mutex
+			audiences []string
+		)
+		creds := newTestCredentials(t, endpoint, record(&audiences, &mu))
+
+		_, err := creds.Resolve(context.Background())
+		require.NoError(t, err)
+
+		mu.Lock()
+		defer mu.Unlock()
+		require.Equal(t, []string{wifAudience, wifAudience}, audiences)
+		require.False(t, endpoint.exchange(1).form.Has("audience"), "the audience is for the provider only")
+	})
+
+	t.Run("it follows the client ID", func(t *testing.T) {
+		endpoint := newTokenEndpoint(t, nil)
+		var (
+			mu        sync.Mutex
+			audiences []string
+		)
+		creds := newTestCredentials(t, endpoint, record(&audiences, &mu), func(cfg *WorkloadIdentityConfig) {
+			cfg.ClientID = "client_01OTHER"
+		})
+
+		_, err := creds.Resolve(context.Background())
+		require.NoError(t, err)
+
+		mu.Lock()
+		defer mu.Unlock()
+		require.Equal(t, []string{"urn:workos:client:client_01OTHER"}, audiences)
+	})
+}
+
 // A provider that ignores its context and blocks must not hold the shared
 // exchange open past its deadline, or every later request would join it.
 func TestWIFExtra_BlockedProviderIsAbandonedAtTheDeadline(t *testing.T) {
@@ -1687,7 +1816,7 @@ func TestWIFExtra_BlockedProviderIsAbandonedAtTheDeadline(t *testing.T) {
 	blocked := make(chan struct{})
 	defer close(blocked)
 	var calls atomic.Int32
-	creds := newTestCredentials(t, endpoint, func(context.Context) (string, error) {
+	creds := newTestCredentials(t, endpoint, func(context.Context, string) (string, error) {
 		if calls.Add(1) == 1 {
 			<-blocked
 		}

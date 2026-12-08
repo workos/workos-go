@@ -50,7 +50,6 @@ Build the credentials, then build the client from them:
 ```go
 creds, err := workos.NewWorkloadIdentityCredentials(workos.WorkloadIdentityConfig{
 	ClientID:              "client_01...",
-	TokenURL:              "https://auth.example.com/oauth2/token",
 	EnvironmentID:         "environment_01...", // optional
 	IdentityTokenProvider: provider,            // see below
 })
@@ -64,8 +63,8 @@ client := workos.NewClientWithCredentials(creds)
 | Field                   | Required | Description                                                     |
 | ----------------------- | -------- | --------------------------------------------------------------- |
 | `ClientID`              | yes      | The M2M application's client ID                                 |
-| `TokenURL`              | yes      | The token endpoint, an `https` URL; it has no built-in default  |
 | `IdentityTokenProvider` | yes      | Returns the workload's identity token                           |
+| `TokenURL`              | no       | Defaults to `https://signin.workos.com/oauth2/token`            |
 | `EnvironmentID`         | no       | A safety check on the environment; see below                    |
 | `Resource`              | no       | Defaults to `https://api.workos.com`                            |
 | `Scope`                 | no       | Left out of the exchange when empty                             |
@@ -73,13 +72,15 @@ client := workos.NewClientWithCredentials(creds)
 
 The credentials read no environment variable for these settings: every field is set in code. A required setting that is missing is an error from `NewWorkloadIdentityCredentials`. Nothing in the environment switches workload identity on, and a client built with credentials never falls back to an API key.
 
-`TokenURL` must be an absolute `https` URL. The exchange sends the workload's identity token and receives the access token, so `NewWorkloadIdentityCredentials` returns an error for any other URL, including an `http` URL for `localhost` or a loopback address. A URL that carries a user name or a password is rejected too. No option or environment variable turns this off.
+`TokenURL` is optional. When it is empty, the exchange goes to the WorkOS token endpoint, `https://signin.workos.com/oauth2/token`. A `TokenURL` that you set must be an absolute `https` URL. The exchange sends the workload's identity token and receives the access token, so `NewWorkloadIdentityCredentials` returns an error for any other URL, including an `http` URL for `localhost` or a loopback address. A URL that carries a user name or a password is rejected too. No option or environment variable turns this off.
 
 `EnvironmentID` is optional. WorkOS binds a workload identity client to exactly one environment and takes the environment from that binding, so the `x-url-environment-id` header selects nothing. Setting the field is a safety check: the SDK then sends the header on every API request, and the API refuses a request whose header names a different environment with `403 environment_mismatch`. When the field is empty, the header is not sent.
 
 ### Identity token providers
 
-A provider is a function that returns the workload's identity token. Each platform's provider is its own Go module, so the SDK takes on no new dependencies; install only the one you use. Each provider takes the audience the identity token is requested for. That is the audience of the client, `urn:workos:client:<client_id>`, which WorkOS sets from the client ID.
+A provider is a function that returns the workload's identity token. Each platform's provider is its own Go module, so the SDK takes on no new dependencies; install only the one you use.
+
+You set no audience. The credentials derive the audience of the identity token from `ClientID`, `urn:workos:client:<client_id>`, and call the provider with it. WorkOS derives the same audience and refuses a token that carries a different one.
 
 **GitHub Actions**
 
@@ -88,7 +89,7 @@ go get github.com/workos/workos-go/workloadidentity/githubactions
 ```
 
 ```go
-provider := githubactions.New("urn:workos:client:client_01...")
+provider := githubactions.New()
 ```
 
 The workflow or job must grant the token permission:
@@ -105,7 +106,7 @@ go get github.com/workos/workos-go/workloadidentity/gcp
 ```
 
 ```go
-provider := gcp.New("urn:workos:client:client_01...")
+provider := gcp.New()
 ```
 
 The token comes from the metadata server, for the default service account of the Compute Engine, GKE, Cloud Run or Cloud Functions workload.
@@ -120,8 +121,7 @@ go get github.com/workos/workos-go/workloadidentity/aws
 import workosaws "github.com/workos/workos-go/workloadidentity/aws"
 
 provider, err := workosaws.New(ctx, workosaws.Options{
-	Audience: "urn:workos:client:client_01...",
-	Region:   "us-east-1", // optional when the AWS SDK can resolve a region
+	Region: "us-east-1", // optional when the AWS SDK can resolve a region
 })
 ```
 
@@ -138,11 +138,13 @@ provider := workos.TokenFileProvider("/run/workos/identity-token")
 // An environment variable.
 provider = workos.TokenEnvProvider("MY_IDENTITY_TOKEN")
 
-// Any function with this signature.
-provider = func(ctx context.Context) (string, error) {
-	return fetchIdentityToken(ctx)
+// Any function with this signature. The audience is `urn:workos:client:<client_id>`.
+provider = func(ctx context.Context, audience string) (string, error) {
+	return fetchIdentityToken(ctx, audience)
 }
 ```
+
+`TokenFileProvider` and `TokenEnvProvider` only read a token, so they do not use the audience. The process that writes the file or sets the variable must request the token for the audience `urn:workos:client:<client_id>`.
 
 WorkOS accepts an identity token for one exchange only. The SDK exchanges again about every four minutes, and if the file or the environment variable still holds the same token then, that exchange fails with `invalid_grant`. Use `TokenFileProvider` and `TokenEnvProvider` for a source that something rewrites before each exchange, or for a job shorter than four minutes. The GitHub Actions, Google Cloud and AWS providers fetch a new token every time.
 

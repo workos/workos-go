@@ -158,11 +158,11 @@ func TestWIF_AWS_01_RequestsTokenFromRegionalSTS(t *testing.T) {
 		issuer := &fakeIssuer{out: &sts.GetWebIdentityTokenOutput{WebIdentityToken: awssdk.String("aws-jwt")}}
 		cfg := stubIssuer(t, issuer)
 
-		provider, err := New(ctx, Options{Audience: testAudience, Region: "us-east-1"})
+		provider, err := New(ctx, Options{Region: "us-east-1"})
 		if err != nil {
 			t.Fatalf("New failed: %v", err)
 		}
-		token, err := provider(ctx)
+		token, err := provider(ctx, testAudience)
 		if err != nil {
 			t.Fatalf("provider failed: %v", err)
 		}
@@ -187,12 +187,17 @@ func TestWIF_AWS_01_RequestsTokenFromRegionalSTS(t *testing.T) {
 			t.Errorf("DurationSeconds = %d, want it unset", *input.DurationSeconds)
 		}
 
-		// The STS client is built once, not per call.
-		if _, err := provider(ctx); err != nil {
+		// The STS client is built once, not per call. The audience is not
+		// fixed when the provider is built: each call names its own.
+		const otherAudience = "urn:workos:client:client_01OTHER"
+		if _, err := provider(ctx, otherAudience); err != nil {
 			t.Fatalf("second call failed: %v", err)
 		}
 		if len(issuer.inputs) != 2 {
-			t.Errorf("the stub received %d calls after two provider calls, want 2", len(issuer.inputs))
+			t.Fatalf("the stub received %d calls after two provider calls, want 2", len(issuer.inputs))
+		}
+		if second := issuer.inputs[1].Audience; len(second) != 1 || second[0] != otherAudience {
+			t.Errorf("Audience of the second call = %q, want [%q]", second, otherAudience)
 		}
 	})
 
@@ -200,11 +205,11 @@ func TestWIF_AWS_01_RequestsTokenFromRegionalSTS(t *testing.T) {
 		isolateAWSEnvironment(t)
 		recorder := useRecordingHTTPClient(t)
 
-		provider, err := New(ctx, Options{Audience: testAudience, Region: "us-east-1"})
+		provider, err := New(ctx, Options{Region: "us-east-1"})
 		if err != nil {
 			t.Fatalf("New failed: %v", err)
 		}
-		_, _ = provider(ctx) // the recorder answers with an error; only the destination matters here
+		_, _ = provider(ctx, testAudience) // the recorder answers with an error; only the destination matters here
 
 		if len(recorder.hosts) != 1 {
 			t.Fatalf("the STS client sent %d requests, want 1", len(recorder.hosts))
@@ -222,7 +227,7 @@ func TestWIF_AWS_01_RequestsTokenFromRegionalSTS(t *testing.T) {
 		t.Setenv("AWS_REGION", "eu-west-1")
 		cfg := stubIssuer(t, &fakeIssuer{})
 
-		if _, err := New(ctx, Options{Audience: testAudience}); err != nil {
+		if _, err := New(ctx, Options{}); err != nil {
 			t.Fatalf("New failed: %v", err)
 		}
 		if cfg.Region != "eu-west-1" {
@@ -234,7 +239,7 @@ func TestWIF_AWS_01_RequestsTokenFromRegionalSTS(t *testing.T) {
 		isolateAWSEnvironment(t)
 		stubIssuer(t, &fakeIssuer{})
 
-		provider, err := New(ctx, Options{Audience: testAudience})
+		provider, err := New(ctx, Options{})
 
 		if err == nil || provider != nil {
 			t.Fatalf("New returned (%v, %v), want an error", provider != nil, err)
@@ -248,7 +253,7 @@ func TestWIF_AWS_01_RequestsTokenFromRegionalSTS(t *testing.T) {
 		isolateAWSEnvironment(t)
 		stubIssuer(t, &fakeIssuer{})
 
-		if _, err := New(ctx, Options{Audience: testAudience, Region: "aws-global"}); err == nil {
+		if _, err := New(ctx, Options{Region: "aws-global"}); err == nil {
 			t.Fatal("New accepted the global STS endpoint")
 		}
 	})
@@ -283,12 +288,12 @@ func TestWIF_AWS_02_STSErrorNamesTheCall(t *testing.T) {
 			out: &sts.GetWebIdentityTokenOutput{WebIdentityToken: awssdk.String(secret)},
 			err: &smithy.GenericAPIError{Code: "AccessDenied", Message: "not authorized"},
 		})
-		provider, err := New(ctx, Options{Audience: testAudience, Region: "us-east-1"})
+		provider, err := New(ctx, Options{Region: "us-east-1"})
 		if err != nil {
 			t.Fatalf("New failed: %v", err)
 		}
 
-		token, err := provider(ctx)
+		token, err := provider(ctx, testAudience)
 
 		requireProviderError(t, err)
 		if token != "" {
@@ -299,35 +304,45 @@ func TestWIF_AWS_02_STSErrorNamesTheCall(t *testing.T) {
 	t.Run("an error response decoded by the STS client", func(t *testing.T) {
 		isolateAWSEnvironment(t)
 		useRecordingHTTPClient(t)
-		provider, err := New(ctx, Options{Audience: testAudience, Region: "us-east-1"})
+		provider, err := New(ctx, Options{Region: "us-east-1"})
 		if err != nil {
 			t.Fatalf("New failed: %v", err)
 		}
 
-		_, err = provider(ctx)
+		_, err = provider(ctx, testAudience)
 
 		requireProviderError(t, err)
 	})
 }
 
-func TestNewRequiresAnAudience(t *testing.T) {
+// The WorkOS SDK always calls the provider with an audience. A direct caller
+// that passes none gets an error, and no STS request is sent.
+func TestProviderRequiresAnAudience(t *testing.T) {
 	isolateAWSEnvironment(t)
-	stubIssuer(t, &fakeIssuer{})
+	issuer := &fakeIssuer{out: &sts.GetWebIdentityTokenOutput{WebIdentityToken: awssdk.String("aws-jwt")}}
+	stubIssuer(t, issuer)
+	provider, err := New(context.Background(), Options{Region: "us-east-1"})
+	if err != nil {
+		t.Fatalf("New failed: %v", err)
+	}
 
-	if _, err := New(context.Background(), Options{Region: "us-east-1"}); err == nil {
-		t.Fatal("New succeeded with no audience")
+	if _, err := provider(context.Background(), ""); err == nil {
+		t.Fatal("the provider returned a token for no audience")
+	}
+	if len(issuer.inputs) != 0 {
+		t.Errorf("the stub received %d calls, want 0", len(issuer.inputs))
 	}
 }
 
 func TestProviderRejectsAnEmptyToken(t *testing.T) {
 	isolateAWSEnvironment(t)
 	stubIssuer(t, &fakeIssuer{out: &sts.GetWebIdentityTokenOutput{}})
-	provider, err := New(context.Background(), Options{Audience: testAudience, Region: "us-east-1"})
+	provider, err := New(context.Background(), Options{Region: "us-east-1"})
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
 
-	if _, err := provider(context.Background()); err == nil {
+	if _, err := provider(context.Background(), testAudience); err == nil {
 		t.Fatal("the provider returned an empty token without an error")
 	}
 }
@@ -367,12 +382,12 @@ func TestProviderSendsOneRequestWhenSTSFails(t *testing.T) {
 			}
 			recorder := useRecordingHTTPClient(t)
 			recorder.status, recorder.code, recorder.failure = tc.status, tc.code, tc.failure
-			provider, err := New(ctx, Options{Audience: testAudience, Region: "us-east-1"})
+			provider, err := New(ctx, Options{Region: "us-east-1"})
 			if err != nil {
 				t.Fatalf("New failed: %v", err)
 			}
 
-			_, err = provider(ctx)
+			_, err = provider(ctx, testAudience)
 
 			if err == nil {
 				t.Fatal("the provider succeeded")
@@ -401,7 +416,7 @@ func builtSTSClient(t *testing.T) *sts.Client {
 	t.Cleanup(func() { newTokenIssuer = original })
 	withStaticCredentials(t)
 
-	if _, err := New(context.Background(), Options{Audience: testAudience, Region: "us-east-1"}); err != nil {
+	if _, err := New(context.Background(), Options{Region: "us-east-1"}); err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
 	client, ok := built.(*sts.Client)
@@ -487,12 +502,12 @@ func TestProviderGivesUpOnStalledAWSCredentials(t *testing.T) {
 	// The context only ends the test if the provider has no limit of its own.
 	ctx, cancel := context.WithTimeout(context.Background(), 20*limit)
 	defer cancel()
-	provider, err := New(ctx, Options{Audience: testAudience, Region: "us-east-1"})
+	provider, err := New(ctx, Options{Region: "us-east-1"})
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
 	start := time.Now()
-	_, err = provider(ctx)
+	_, err = provider(ctx, testAudience)
 	elapsed := time.Since(start)
 
 	if err == nil {
@@ -565,12 +580,12 @@ func TestProviderGivesUpOnAStalledSTSAfterOneRequest(t *testing.T) {
 	// The context only ends the test if the client has no limit of its own.
 	ctx, cancel := context.WithTimeout(context.Background(), 20*limit)
 	defer cancel()
-	provider, err := New(ctx, Options{Audience: testAudience, Region: "us-east-1"})
+	provider, err := New(ctx, Options{Region: "us-east-1"})
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
 	start := time.Now()
-	_, err = provider(ctx)
+	_, err = provider(ctx, testAudience)
 	elapsed := time.Since(start)
 
 	if err == nil {

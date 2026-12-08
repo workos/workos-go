@@ -6,9 +6,11 @@
 //
 //	creds, err := workos.NewWorkloadIdentityCredentials(workos.WorkloadIdentityConfig{
 //		ClientID:              "client_01...",
-//		TokenURL:              "https://auth.example.com/oauth2/token",
-//		IdentityTokenProvider: githubactions.New("urn:workos:client:client_01..."),
+//		IdentityTokenProvider: githubactions.New(),
 //	})
+//
+// The WorkOS SDK derives the audience of the token from the client ID,
+// "urn:workos:client:<client_id>", and calls the provider with it.
 //
 // The workflow or job must grant the token permission:
 //
@@ -50,15 +52,16 @@ var httpClient = &http.Client{
 	},
 }
 
-// New returns a provider of the GitHub Actions OIDC token for the given
-// audience. Pass the audience of the client, "urn:workos:client:<client_id>",
-// which WorkOS sets from the client ID.
+// New returns a provider of the GitHub Actions OIDC token. The provider
+// requests the token for the audience it is called with. The WorkOS SDK calls
+// it with the audience of the client, "urn:workos:client:<client_id>", so a
+// caller sets no audience.
 //
 // The provider reads ACTIONS_ID_TOKEN_REQUEST_URL and
 // ACTIONS_ID_TOKEN_REQUEST_TOKEN on every call. They are set only when the
 // workflow or job has the permission "id-token: write".
-func New(audience string) func(ctx context.Context) (string, error) {
-	return func(ctx context.Context) (string, error) {
+func New() func(ctx context.Context, audience string) (string, error) {
+	return func(ctx context.Context, audience string) (string, error) {
 		if audience == "" {
 			return "", errors.New("githubactions: an audience is required")
 		}

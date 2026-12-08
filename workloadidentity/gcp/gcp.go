@@ -8,9 +8,11 @@
 //
 //	creds, err := workos.NewWorkloadIdentityCredentials(workos.WorkloadIdentityConfig{
 //		ClientID:              "client_01...",
-//		TokenURL:              "https://auth.example.com/oauth2/token",
-//		IdentityTokenProvider: gcp.New("urn:workos:client:client_01..."),
+//		IdentityTokenProvider: gcp.New(),
 //	})
+//
+// The WorkOS SDK derives the audience of the token from the client ID,
+// "urn:workos:client:<client_id>", and calls the provider with it.
 //
 // This module does not depend on the WorkOS SDK. The provider is a plain
 // function, makes one HTTP request per call, and does no caching or retries;
@@ -63,11 +65,12 @@ var httpClient = &http.Client{
 	},
 }
 
-// New returns a provider of the metadata server's ID token for the given
-// audience. Pass the audience of the client, "urn:workos:client:<client_id>",
-// which WorkOS sets from the client ID.
-func New(audience string) func(ctx context.Context) (string, error) {
-	return func(ctx context.Context) (string, error) {
+// New returns a provider of the metadata server's ID token. The provider
+// requests the token for the audience it is called with. The WorkOS SDK calls
+// it with the audience of the client, "urn:workos:client:<client_id>", so a
+// caller sets no audience.
+func New() func(ctx context.Context, audience string) (string, error) {
+	return func(ctx context.Context, audience string) (string, error) {
 		if audience == "" {
 			return "", errors.New("gcp: an audience is required")
 		}

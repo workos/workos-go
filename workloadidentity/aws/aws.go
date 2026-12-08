@@ -5,15 +5,17 @@
 // representing the workload's IAM identity. Pass it to the WorkOS SDK as the
 // identity token provider:
 //
-//	provider, err := aws.New(ctx, aws.Options{Audience: "urn:workos:client:client_01..."})
+//	provider, err := aws.New(ctx, aws.Options{})
 //	if err != nil {
 //		log.Fatal(err)
 //	}
 //	creds, err := workos.NewWorkloadIdentityCredentials(workos.WorkloadIdentityConfig{
 //		ClientID:              "client_01...",
-//		TokenURL:              "https://auth.example.com/oauth2/token",
 //		IdentityTokenProvider: provider,
 //	})
+//
+// The WorkOS SDK derives the audience of the token from the client ID,
+// "urn:workos:client:<client_id>", and calls the provider with it.
 //
 // The workload's IAM identity needs the sts:GetWebIdentityToken permission.
 //
@@ -52,12 +54,9 @@ const globalRegion = "aws-global"
 // GitHub Actions and Google Cloud providers use.
 const requestTimeout = 10 * time.Second
 
-// Options configures New.
+// Options configures New. It has no audience: the provider requests the token
+// for the audience it is called with.
 type Options struct {
-	// Audience is the audience the token is issued for: the audience of the
-	// client, "urn:workos:client:<client_id>", which WorkOS sets from the
-	// client ID. Required.
-	Audience string
 	// Region is the AWS region whose STS endpoint issues the token. Optional
 	// when the AWS SDK can resolve one, from AWS_REGION or the shared
 	// configuration file.
@@ -113,16 +112,16 @@ func oneRequestWithin(limit time.Duration) func(*sts.Options) {
 }
 
 // New loads the AWS configuration from the SDK's default chain and returns a
-// provider of STS web identity tokens for opts.Audience. The STS client is
-// built once, here, and reused by every call of the provider.
+// provider of STS web identity tokens. The STS client is built once, here,
+// and reused by every call of the provider.
+//
+// The provider requests the token for the audience it is called with. The
+// WorkOS SDK calls it with the audience of the client,
+// "urn:workos:client:<client_id>", so a caller sets no audience.
 //
 // New fails when no region is configured. The token is always requested from
 // a regional STS endpoint; the global endpoint does not issue it.
-func New(ctx context.Context, opts Options) (func(ctx context.Context) (string, error), error) {
-	if opts.Audience == "" {
-		return nil, errors.New("aws: Options.Audience is required")
-	}
-
+func New(ctx context.Context, opts Options) (func(ctx context.Context, audience string) (string, error), error) {
 	var loadOptions []func(*config.LoadOptions) error
 	if opts.Region != "" {
 		loadOptions = append(loadOptions, config.WithRegion(opts.Region))
@@ -140,7 +139,11 @@ func New(ctx context.Context, opts Options) (func(ctx context.Context) (string, 
 
 	issuer := newTokenIssuer(cfg)
 	limit := callTimeout
-	return func(ctx context.Context) (string, error) {
+	return func(ctx context.Context, audience string) (string, error) {
+		if audience == "" {
+			return "", errors.New("aws: an audience is required")
+		}
+
 		// The limits on the STS client start when the request is sent. Before
 		// that, the AWS SDK gets or renews the AWS credentials that sign the
 		// request, for example with a call to STS for a role, and it retries
@@ -150,7 +153,7 @@ func New(ctx context.Context, opts Options) (func(ctx context.Context) (string, 
 
 		// DurationSeconds is left unset, so STS applies its default lifetime.
 		out, err := issuer.GetWebIdentityToken(ctx, &sts.GetWebIdentityTokenInput{
-			Audience:         []string{opts.Audience},
+			Audience:         []string{audience},
 			SigningAlgorithm: awssdk.String(signingAlgorithm),
 		})
 		if err != nil {
