@@ -8,7 +8,7 @@ The WorkOS Go library provides a flat, root-level `workos` package for applicati
 
 ## Installation
 
-Requires Go `1.23+`.
+Requires Go `1.24+`.
 
 ```bash
 go get github.com/workos/workos-go/v10
