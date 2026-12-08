@@ -479,7 +479,8 @@ func TestSessionJWTVerification(t *testing.T) {
 		{name: "expired", change: func(h, c map[string]any) { c["exp"] = time.Now().Add(-time.Hour).Unix() }, expired: true},
 		{name: "recently expired", change: func(h, c map[string]any) { c["exp"] = time.Now().Add(-30 * time.Second).Unix() }, expired: true},
 		{name: "expires now", change: func(h, c map[string]any) { c["exp"] = time.Now().Unix() }, expired: true},
-		{name: "no expiration preserves existing behavior", change: func(h, c map[string]any) { delete(c, "exp") }, authenticated: true},
+		{name: "expires in one minute", change: func(h, c map[string]any) { c["exp"] = time.Now().Add(time.Minute).Unix() }, authenticated: true},
+		{name: "expiration of 0", change: func(h, c map[string]any) { c["exp"] = 0 }, expired: true},
 		{name: "expired forged token", key: attackerKey, change: func(h, c map[string]any) { c["exp"] = 1 }},
 		{name: "expired wrong issuer", change: func(h, c map[string]any) { c["exp"] = 1; c["iss"] = "https://attacker.example" }},
 		{name: "malformed exp", change: func(h, c map[string]any) { c["exp"] = "tomorrow" }},
@@ -530,6 +531,37 @@ func TestSessionJWTVerification(t *testing.T) {
 			} else {
 				require.Equal(t, &workos.AuthenticateSessionResult{Reason: "invalid_jwt"}, result)
 			}
+		})
+	}
+}
+
+// An access token must have an exp claim, and the value must be a JSON number.
+// A token that does not obey this rule gives the invalid_jwt result and no
+// error. A token with a signature that is not valid gives the same result.
+func TestSessionJWTRequiresExpClaim(t *testing.T) {
+	key := sessionTestKey(t)
+	client, _ := uniqueSessionTestClient(t, sessionTestJWK(t, key))
+	future := time.Now().Add(time.Hour).Unix()
+	for _, tt := range []struct {
+		name          string
+		change        func(claims map[string]any)
+		authenticated bool
+	}{
+		// This token is the control. The other tokens are different only in the
+		// exp claim.
+		{name: "exp is a number in the future", change: func(c map[string]any) { c["exp"] = future }, authenticated: true},
+		{name: "no exp claim", change: func(c map[string]any) { delete(c, "exp") }},
+		{name: "exp is null", change: func(c map[string]any) { c["exp"] = nil }},
+		{name: "exp is a string", change: func(c map[string]any) { c["exp"] = fmt.Sprint(future) }},
+		{name: "exp is a boolean", change: func(c map[string]any) { c["exp"] = true }},
+		{name: "exp is an array", change: func(c map[string]any) { c["exp"] = []int64{future} }},
+		{name: "exp is an object", change: func(c map[string]any) { c["exp"] = map[string]any{"value": future} }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			claims := sessionTestClaims()
+			tt.change(claims)
+			token := signSessionJWT(t, key, sessionTestHeader("RS256", "session-key"), claims)
+			requireSessionToken(t, client, token, tt.authenticated)
 		})
 	}
 }
