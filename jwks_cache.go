@@ -462,7 +462,7 @@ func ecPublicKey(raw json.RawMessage) crypto.PublicKey {
 	if _, err := check.NewPublicKey(point); err != nil {
 		return nil
 	}
-	// The module supports Go 1.23, which does not have
+	// The module supports Go 1.24, which does not have
 	// ecdsa.ParseUncompressedPublicKey.
 	return &ecdsa.PublicKey{Curve: curve, X: new(big.Int).SetBytes(x), Y: new(big.Int).SetBytes(y)}
 }
