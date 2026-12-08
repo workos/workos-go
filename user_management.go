@@ -101,7 +101,11 @@ func (s *UserManagementService) AuthenticateWithPassword(ctx context.Context, pa
 		Password:  params.Password,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithPassword")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.InvitationToken = params.InvitationToken
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
@@ -109,7 +113,7 @@ func (s *UserManagementService) AuthenticateWithPassword(ctx context.Context, pa
 	body.SignalsID = params.SignalsID
 	body.RadarAuthAttemptID = params.RadarAuthAttemptID
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +159,11 @@ func (s *UserManagementService) AuthenticateWithCode(ctx context.Context, params
 		Code:      params.Code,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithCode")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.CodeVerifier = params.CodeVerifier
 	body.InvitationToken = params.InvitationToken
 	body.IPAddress = params.IPAddress
@@ -163,7 +171,7 @@ func (s *UserManagementService) AuthenticateWithCode(ctx context.Context, params
 	body.UserAgent = params.UserAgent
 	body.SignalsID = params.SignalsID
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -203,13 +211,17 @@ func (s *UserManagementService) AuthenticateWithRefreshToken(ctx context.Context
 		RefreshToken: params.RefreshToken,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithRefreshToken")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.OrganizationID = params.OrganizationID
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -256,14 +268,18 @@ func (s *UserManagementService) AuthenticateWithMagicAuth(ctx context.Context, p
 		Email:     params.Email,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithMagicAuth")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.InvitationToken = params.InvitationToken
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	body.RadarAuthAttemptID = params.RadarAuthAttemptID
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -304,12 +320,16 @@ func (s *UserManagementService) AuthenticateWithEmailVerification(ctx context.Co
 		PendingAuthenticationToken: params.PendingAuthenticationToken,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithEmailVerification")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -348,12 +368,16 @@ func (s *UserManagementService) AuthenticateWithTOTP(ctx context.Context, params
 		AuthenticationChallengeID:  params.AuthenticationChallengeID,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithTOTP")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -394,12 +418,16 @@ func (s *UserManagementService) AuthenticateWithOrganizationSelection(ctx contex
 		OrganizationID:             params.OrganizationID,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithOrganizationSelection")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -484,12 +512,16 @@ func (s *UserManagementService) AuthenticateWithRadarEmailChallenge(ctx context.
 		PendingAuthenticationToken: params.PendingAuthenticationToken,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithRadarEmailChallenge")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -536,14 +568,18 @@ func (s *UserManagementService) AuthenticateWithRadarSmsChallenge(ctx context.Co
 		PendingAuthenticationToken: params.PendingAuthenticationToken,
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("AuthenticateWithRadarSmsChallenge")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.VerificationID = params.VerificationID
 	body.PhoneNumber = params.PhoneNumber
 	body.IPAddress = params.IPAddress
 	body.DeviceID = params.DeviceID
 	body.UserAgent = params.UserAgent
 	var result AuthenticateResponse
-	_, err := s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/user_management/authenticate", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1283,6 +1319,41 @@ func (s *UserManagementService) UpdateJWTTemplate(ctx context.Context, params *U
 	return &result, nil
 }
 
+// UserManagementListLogoutURIsParams contains the parameters for ListLogoutURIs.
+type UserManagementListLogoutURIsParams struct {
+	PaginationParams
+}
+
+// ListLogoutURIs
+// Lists the logout URIs of the API key's application.
+func (s *UserManagementService) ListLogoutURIs(ctx context.Context, params *UserManagementListLogoutURIsParams, opts ...RequestOption) *Iterator[LogoutURI] {
+	return newIterator[LogoutURI](ctx, s.client, "GET", "/user_management/logout_uris", params, "after", "data", opts, map[string]string{"limit": "10", "order": "desc"})
+}
+
+// UserManagementCreateLogoutURIsParams contains the parameters for CreateLogoutURIs.
+type UserManagementCreateLogoutURIsParams struct {
+	// URI is the logout URI to create.
+	URI string `json:"uri" url:"-"`
+}
+
+// CreateLogoutURIs create a logout URI
+// Creates a new logout URI for the API key's application. The first logout URI of an application becomes its default.
+func (s *UserManagementService) CreateLogoutURIs(ctx context.Context, params *UserManagementCreateLogoutURIsParams, opts ...RequestOption) (*LogoutURI, error) {
+	var result LogoutURI
+	_, err := s.client.request(ctx, "POST", "/user_management/logout_uris", nil, params, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// DeleteLogoutURIs delete a logout URI
+// Deletes a logout URI from the API key's application. If it was the default, the application's oldest remaining logout URI becomes the default.
+func (s *UserManagementService) DeleteLogoutURIs(ctx context.Context, id string, opts ...RequestOption) error {
+	_, err := s.client.request(ctx, "DELETE", fmt.Sprintf("/user_management/logout_uris/%s", url.PathEscape(id)), nil, nil, nil, opts)
+	return err
+}
+
 // UserManagementCreateMagicAuthParams contains the parameters for CreateMagicAuth.
 type UserManagementCreateMagicAuthParams struct {
 	// Email is the email address to send the magic code to.
@@ -1345,6 +1416,34 @@ type UserManagementCreateRedirectURIParams struct {
 func (s *UserManagementService) CreateRedirectURI(ctx context.Context, params *UserManagementCreateRedirectURIParams, opts ...RequestOption) (*RedirectURI, error) {
 	var result RedirectURI
 	_, err := s.client.request(ctx, "POST", "/user_management/redirect_uris", nil, params, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// GetRedirectURIs get a redirect URI
+// Gets a redirect URI of an application.
+func (s *UserManagementService) GetRedirectURIs(ctx context.Context, id string, opts ...RequestOption) (*RedirectURI, error) {
+	var result RedirectURI
+	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/user_management/redirect_uris/%s", url.PathEscape(id)), nil, nil, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// UserManagementUpdateRedirectURIsParams contains the parameters for UpdateRedirectURIs.
+type UserManagementUpdateRedirectURIsParams struct {
+	// Default is whether this is the application's default redirect URI. Setting it to `true` replaces the previous default.
+	Default *bool `json:"default,omitempty" url:"-"`
+}
+
+// UpdateRedirectURIs update a redirect URI
+// Updates a redirect URI. Setting `default` to `true` makes it the application's default redirect URI in place of the previous one. An application always has one default, so `default` cannot be set to `false` on the current default; set another redirect URI as the default instead.
+func (s *UserManagementService) UpdateRedirectURIs(ctx context.Context, id string, params *UserManagementUpdateRedirectURIsParams, opts ...RequestOption) (*RedirectURI, error) {
+	var result RedirectURI
+	_, err := s.client.request(ctx, "PATCH", fmt.Sprintf("/user_management/redirect_uris/%s", url.PathEscape(id)), nil, params, &result, opts)
 	if err != nil {
 		return nil, err
 	}
