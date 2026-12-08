@@ -89,9 +89,37 @@ func NewSession(client *Client, sessionData string, cookiePassword string, opts 
 	return s
 }
 
-// Authenticate unseals the session cookie and verifies the access token's RS256
-// or ES256 signature and claims against the configured client's JWKS before
-// trusting it. A token with any other signature algorithm is not valid.
+// Authenticate unseals the session cookie. It verifies the signature and the
+// claims of the access token against the JWKS of the configured client before
+// it trusts the token.
+//
+// The SDK source code has no list of signature algorithms for the access
+// token. A token is valid only if the JWKS has a public key for the key ID of
+// the token. The JWT library, github.com/golang-jwt/jwt/v5, must verify the
+// signature with that key. If the key has an alg member, the token must use
+// that algorithm. An unsigned token and a token with a MAC algorithm are never
+// valid.
+//
+// The JWT library has one list of signing methods for the process, and
+// jwt.RegisterSigningMethod changes that list. The SDK copies the list one
+// time, when Go initializes this package. The list has a function for each
+// algorithm name. To make the copy, the SDK calls each of these functions one
+// time. If a function panics, the copy has no method for its name.
+//
+// A token is valid only if the copy has a method for its algorithm. The
+// library verifies the signature of the token with that method. A package can
+// replace a method of the library with a different method after Go initializes
+// this package. The result for a token then does not change.
+//
+// The SDK gives no key to a method whose Go type is not a method type of the
+// library. A package can replace a method of the library with such a method
+// before Go initializes this package. A token with that algorithm is then not
+// valid. Go initializes a package that imports this package after this
+// package.
+//
+// The library reads its list for each token. If the list has no method for
+// the algorithm of a token at that time, the token is not valid.
+//
 // Uncached JWKS requests have a five-second timeout. Use AuthenticateContext to
 // additionally control cancellation with a context.
 //
