@@ -1341,6 +1341,41 @@ func TestWIFExtra_UnknownOAuthCodeGetsTheGeneralHint(t *testing.T) {
 	require.Equal(t, "workos: access_denied: The token endpoint rejected the exchange.", err.Error())
 }
 
+// The token endpoint answers 503 temporarily_unavailable when a service it
+// depends on is down. The exchange retries it, and calls the provider again
+// for each attempt. When the retries run out, the error has a hint of its
+// own, not the general one.
+func TestWIFExtra_TemporarilyUnavailableGetsItsOwnHint(t *testing.T) {
+	endpoint := newTokenEndpoint(t, func(_ *tokenEndpoint, _ int, w http.ResponseWriter) {
+		writeJSON(w, http.StatusServiceUnavailable, `{"error":"temporarily_unavailable","error_description":"Retry with a new assertion."}`)
+	})
+	var providerCalls atomic.Int32
+	creds := newTestCredentials(t, endpoint, assertion("assertion-1", &providerCalls))
+
+	_, err := creds.Resolve(context.Background())
+
+	wifErr := requireWIFError(t, err, "temporarily_unavailable")
+	require.Equal(t, "The token endpoint could not reach a service it depends on. The request itself was not at fault, and each retry sent a new identity token. Try again later.", wifErr.Hint)
+	require.Equal(t, "Retry with a new assertion.", wifErr.Description)
+	require.Equal(t, defaultMaxRetries+1, endpoint.count(), "exchange count")
+	require.EqualValues(t, defaultMaxRetries+1, providerCalls.Load(), "provider count")
+}
+
+// WorkOS sets the audience of a client from its client ID and refuses a
+// token for https://api.workos.com, so the hint names the audience to use.
+func TestWIFExtra_InvalidGrantHintNamesTheClientAudience(t *testing.T) {
+	endpoint := newTokenEndpoint(t, func(_ *tokenEndpoint, _ int, w http.ResponseWriter) {
+		writeOAuthError(w, "invalid_grant", "No trust rule matched.")
+	})
+	creds := newTestCredentials(t, endpoint, assertion("assertion-1", nil))
+
+	_, err := creds.Resolve(context.Background())
+
+	wifErr := requireWIFError(t, err, "invalid_grant")
+	require.Contains(t, wifErr.Hint, "`urn:workos:client:<client_id>`")
+	require.NotContains(t, wifErr.Hint, "https://api.workos.com")
+}
+
 func TestWIFExtra_UnusableExpiresInMeans300Seconds(t *testing.T) {
 	for _, expiresIn := range []string{`"300"`, `0`, `-5`, `null`, `[]`} {
 		t.Run(expiresIn, func(t *testing.T) {
@@ -1505,6 +1540,37 @@ func TestWIFExtra_TokenURLMustBeAbsoluteHTTPS(t *testing.T) {
 		})
 	}
 
+	// net/http sends the user name and the password of a URL as an
+	// Authorization header, even when the user name is empty, and puts the
+	// user name in the error of a request that fails.
+	withUserinfo := []struct {
+		name     string
+		tokenURL string
+	}{
+		{"a user name", "https://alice@auth.example.com/oauth2/token"},
+		{"a user name and a password", "https://alice:hunter2@auth.example.com/oauth2/token"},
+		{"an empty user name and a password", "https://:hunter2@auth.example.com/oauth2/token"},
+		{"an empty user name", "https://@auth.example.com/oauth2/token"},
+	}
+	for _, tc := range withUserinfo {
+		t.Run("rejects "+tc.name, func(t *testing.T) {
+			var providerCalls atomic.Int32
+
+			creds, err := NewWorkloadIdentityCredentials(WorkloadIdentityConfig{
+				ClientID:              wifClientID,
+				TokenURL:              tc.tokenURL,
+				IdentityTokenProvider: assertion("assertion-1", &providerCalls),
+			})
+
+			require.Nil(t, creds)
+			wifErr := requireWIFError(t, err, "invalid_configuration")
+			require.Equal(t, "TokenURL must not contain a user name or password", wifErr.Description)
+			require.NotContains(t, err.Error(), "alice")
+			require.NotContains(t, err.Error(), "hunter2")
+			require.Zero(t, providerCalls.Load(), "the identity token must not be read for a rejected token URL")
+		})
+	}
+
 	// A plain-HTTP endpoint that is listening is still refused, and nothing
 	// is sent to it.
 	t.Run("rejects a plain-HTTP endpoint that is listening", func(t *testing.T) {
@@ -1595,6 +1661,23 @@ func TestWIFExtra_TokenProvidersRejectMissingTokens(t *testing.T) {
 	t.Setenv("WIF_TEST_UNSET_TOKEN", "")
 	_, err = TokenEnvProvider("WIF_TEST_UNSET_TOKEN")(ctx)
 	require.ErrorContains(t, err, "WIF_TEST_UNSET_TOKEN")
+
+	t.Setenv("WIF_TEST_BLANK_TOKEN", " \n")
+	_, err = TokenEnvProvider("WIF_TEST_BLANK_TOKEN")(ctx)
+	require.ErrorContains(t, err, "WIF_TEST_BLANK_TOKEN")
+}
+
+// A shell or a secret store can leave a newline at the end of the value. The
+// provider trims it, as TokenFileProvider does, so the exchange does not send
+// it as %0A.
+func TestWIFExtra_TokenEnvProviderTrimsWhitespace(t *testing.T) {
+	t.Setenv("WIF_TEST_TOKEN", "  assertion-env\n")
+	endpoint := newTokenEndpoint(t, nil)
+	creds := newTestCredentials(t, endpoint, TokenEnvProvider("WIF_TEST_TOKEN"))
+
+	require.NoError(t, getOrganization(newWIFClient(creds, newAPIMock(t, nil))))
+
+	require.Equal(t, "assertion-env", endpoint.exchange(1).form.Get("assertion"))
 }
 
 // A provider that ignores its context and blocks must not hold the shared

@@ -15,8 +15,10 @@ go build ./...
 echo "==> go vet ./..."
 go vet ./...
 
-echo "==> go test ./..."
-go test ./...
+# The tests run under the race detector: the workload identity credentials
+# share one token exchange between concurrent requests.
+echo "==> go test -race ./..."
+go test -race ./...
 
 # The workload identity providers are separate Go modules, which ./... at the
 # root does not enter.
@@ -24,6 +26,6 @@ for module in workloadidentity/githubactions workloadidentity/gcp workloadidenti
   echo "==> go vet ./... ($module)"
   (cd "$module" && go vet ./...)
 
-  echo "==> go test ./... ($module)"
-  (cd "$module" && go test ./...)
+  echo "==> go test -race ./... ($module)"
+  (cd "$module" && go test -race ./...)
 done

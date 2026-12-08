@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-const testAudience = "https://api.workos.com"
+const testAudience = "urn:workos:client:client_01TEST"
 
 // metadataServer is a mock of the metadata server that records the requests
 // it receives. The provider is pointed at it for the length of the test.
@@ -58,7 +58,7 @@ func TestWIF_GCP_01_RequestsIdentityTokenForAudience(t *testing.T) {
 	if want := "/computeMetadata/v1/instance/service-accounts/default/identity"; req.URL.Path != want {
 		t.Errorf("path = %q, want %q", req.URL.Path, want)
 	}
-	if want := "audience=https%3A%2F%2Fapi.workos.com&format=full"; req.URL.RawQuery != want {
+	if want := "audience=urn%3Aworkos%3Aclient%3Aclient_01TEST&format=full"; req.URL.RawQuery != want {
 		t.Errorf("query = %q, want %q", req.URL.RawQuery, want)
 	}
 	if got := req.Header.Get("Metadata-Flavor"); got != "Google" {

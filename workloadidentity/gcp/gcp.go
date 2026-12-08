@@ -9,7 +9,7 @@
 //	creds, err := workos.NewWorkloadIdentityCredentials(workos.WorkloadIdentityConfig{
 //		ClientID:              "client_01...",
 //		TokenURL:              "https://auth.example.com/oauth2/token",
-//		IdentityTokenProvider: gcp.New("https://api.workos.com"),
+//		IdentityTokenProvider: gcp.New("urn:workos:client:client_01..."),
 //	})
 //
 // This module does not depend on the WorkOS SDK. The provider is a plain
@@ -64,8 +64,8 @@ var httpClient = &http.Client{
 }
 
 // New returns a provider of the metadata server's ID token for the given
-// audience, which must match the audience of the trust rule in WorkOS; the
-// conventional value is "https://api.workos.com".
+// audience. Pass the audience of the client, "urn:workos:client:<client_id>",
+// which WorkOS sets from the client ID.
 func New(audience string) func(ctx context.Context) (string, error) {
 	return func(ctx context.Context) (string, error) {
 		if audience == "" {

@@ -21,7 +21,7 @@ import (
 	"github.com/aws/smithy-go"
 )
 
-const testAudience = "https://api.workos.com"
+const testAudience = "urn:workos:client:client_01TEST"
 
 // fakeIssuer stubs the STS client behind its one-method seam.
 type fakeIssuer struct {
@@ -450,6 +450,75 @@ func TestSTSClientLimitsConnectingAndTheRequest(t *testing.T) {
 				t.Errorf("the STS client makes up to %d attempts, want 1", got)
 			}
 		})
+	}
+}
+
+// The AWS SDK gets or renews the AWS credentials inside the call, before it
+// sends the STS request, so the limits on the STS client do not cover that
+// step. A credential source that stalls holds the provider for no longer than
+// the limit on the call, and no STS request is sent.
+func TestProviderGivesUpOnStalledAWSCredentials(t *testing.T) {
+	isolateAWSEnvironment(t)
+
+	// A credential source that never answers, such as a role that the AWS
+	// SDK assumes through an endpoint that does not respond. The AWS SDK
+	// calls it without the caller's deadline, so the test releases it.
+	release := make(chan struct{})
+	recorder := &recordingHTTPClient{}
+	originalLoad := loadConfig
+	loadConfig = func(ctx context.Context, optFns ...func(*config.LoadOptions) error) (awssdk.Config, error) {
+		return originalLoad(ctx, append(optFns,
+			config.WithHTTPClient(recorder),
+			config.WithCredentialsProvider(awssdk.CredentialsProviderFunc(func(context.Context) (awssdk.Credentials, error) {
+				<-release
+				return awssdk.Credentials{}, errors.New("the credential source stalled")
+			})),
+		)...)
+	}
+	const limit = 250 * time.Millisecond
+	originalLimit := callTimeout
+	callTimeout = limit
+	t.Cleanup(func() {
+		close(release)
+		loadConfig = originalLoad
+		callTimeout = originalLimit
+	})
+
+	// The context only ends the test if the provider has no limit of its own.
+	ctx, cancel := context.WithTimeout(context.Background(), 20*limit)
+	defer cancel()
+	provider, err := New(ctx, Options{Audience: testAudience, Region: "us-east-1"})
+	if err != nil {
+		t.Fatalf("New failed: %v", err)
+	}
+	start := time.Now()
+	_, err = provider(ctx)
+	elapsed := time.Since(start)
+
+	if err == nil {
+		t.Fatal("the provider succeeded with AWS credentials that never arrive")
+	}
+	if !strings.Contains(err.Error(), "sts:GetWebIdentityToken") {
+		t.Errorf("error %q does not name the call", err)
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("error %q does not wrap the deadline", err)
+	}
+	if ctx.Err() != nil {
+		t.Errorf("the caller's context ended (%v); the provider's own limit must end the call first", ctx.Err())
+	}
+	if elapsed < limit || elapsed > 10*limit {
+		t.Errorf("the provider returned after %s, want about %s", elapsed, limit)
+	}
+	if got := recorder.requests(); got != 0 {
+		t.Errorf("the STS client sent %d requests without AWS credentials, want 0", got)
+	}
+}
+
+// The limit on one call of the provider is the limit on one STS request.
+func TestProviderCallLimitIsTheRequestLimit(t *testing.T) {
+	if callTimeout != requestTimeout {
+		t.Fatalf("callTimeout = %s, want %s", callTimeout, requestTimeout)
 	}
 }
 

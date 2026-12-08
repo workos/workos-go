@@ -45,11 +45,11 @@ func TokenFileProvider(path string) IdentityTokenProvider {
 }
 
 // TokenEnvProvider returns a provider that reads the identity token from an
-// environment variable. The variable is read again on every call. An unset or
-// empty variable is an error.
+// environment variable. The variable is read again on every call, and
+// surrounding whitespace is trimmed. An unset or empty variable is an error.
 func TokenEnvProvider(name string) IdentityTokenProvider {
 	return func(context.Context) (string, error) {
-		token := os.Getenv(name)
+		token := strings.TrimSpace(os.Getenv(name))
 		if token == "" {
 			return "", fmt.Errorf("workos: the environment variable %s is not set or is empty", name)
 		}

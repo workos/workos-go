@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const testAudience = "https://api.workos.com"
+const testAudience = "urn:workos:client:client_01TEST"
 
 // tokenServer is a mock of GitHub's OIDC token endpoint that records the
 // requests it receives.
@@ -71,7 +71,7 @@ func TestWIF_GHA_01_RequestsTokenForAudience(t *testing.T) {
 	if req.URL.Path != "/token" {
 		t.Errorf("path = %q, want /token", req.URL.Path)
 	}
-	if want := "api-version=2.0&audience=https%3A%2F%2Fapi.workos.com"; req.URL.RawQuery != want {
+	if want := "api-version=2.0&audience=urn%3Aworkos%3Aclient%3Aclient_01TEST"; req.URL.RawQuery != want {
 		t.Errorf("query = %q, want %q", req.URL.RawQuery, want)
 	}
 	if got := req.Header.Get("Authorization"); got != "Bearer gha-request-token" {
@@ -124,7 +124,7 @@ func TestProviderReadsEnvironmentOnEveryCall(t *testing.T) {
 		t.Fatalf("provider failed: %v", err)
 	}
 	// A request URL with no query string gets one.
-	if got, want := server.last.Load().URL.RawQuery, "audience=https%3A%2F%2Fapi.workos.com"; got != want {
+	if got, want := server.last.Load().URL.RawQuery, "audience=urn%3Aworkos%3Aclient%3Aclient_01TEST"; got != want {
 		t.Errorf("query = %q, want %q", got, want)
 	}
 }

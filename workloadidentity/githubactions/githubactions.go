@@ -7,7 +7,7 @@
 //	creds, err := workos.NewWorkloadIdentityCredentials(workos.WorkloadIdentityConfig{
 //		ClientID:              "client_01...",
 //		TokenURL:              "https://auth.example.com/oauth2/token",
-//		IdentityTokenProvider: githubactions.New("https://api.workos.com"),
+//		IdentityTokenProvider: githubactions.New("urn:workos:client:client_01..."),
 //	})
 //
 // The workflow or job must grant the token permission:
@@ -51,8 +51,8 @@ var httpClient = &http.Client{
 }
 
 // New returns a provider of the GitHub Actions OIDC token for the given
-// audience, which must match the audience of the trust rule in WorkOS; the
-// conventional value is "https://api.workos.com".
+// audience. Pass the audience of the client, "urn:workos:client:<client_id>",
+// which WorkOS sets from the client ID.
 //
 // The provider reads ACTIONS_ID_TOKEN_REQUEST_URL and
 // ACTIONS_ID_TOKEN_REQUEST_TOKEN on every call. They are set only when the

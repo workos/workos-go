@@ -73,13 +73,13 @@ client := workos.NewClientWithCredentials(creds)
 
 The credentials read no environment variable for these settings: every field is set in code. A required setting that is missing is an error from `NewWorkloadIdentityCredentials`. Nothing in the environment switches workload identity on, and a client built with credentials never falls back to an API key.
 
-`TokenURL` must be an absolute `https` URL. The exchange sends the workload's identity token and receives the access token, so `NewWorkloadIdentityCredentials` returns an error for any other URL, including an `http` URL for `localhost` or a loopback address. No option or environment variable turns this off.
+`TokenURL` must be an absolute `https` URL. The exchange sends the workload's identity token and receives the access token, so `NewWorkloadIdentityCredentials` returns an error for any other URL, including an `http` URL for `localhost` or a loopback address. A URL that carries a user name or a password is rejected too. No option or environment variable turns this off.
 
 `EnvironmentID` is optional. WorkOS binds a workload identity client to exactly one environment and takes the environment from that binding, so the `x-url-environment-id` header selects nothing. Setting the field is a safety check: the SDK then sends the header on every API request, and the API refuses a request whose header names a different environment with `403 environment_mismatch`. When the field is empty, the header is not sent.
 
 ### Identity token providers
 
-A provider is a function that returns the workload's identity token. Each platform's provider is its own Go module, so the SDK takes on no new dependencies; install only the one you use. The audience must match the audience of the trust rule in WorkOS.
+A provider is a function that returns the workload's identity token. Each platform's provider is its own Go module, so the SDK takes on no new dependencies; install only the one you use. Each provider takes the audience the identity token is requested for. That is the audience of the client, `urn:workos:client:<client_id>`, which WorkOS sets from the client ID.
 
 **GitHub Actions**
 
@@ -88,7 +88,7 @@ go get github.com/workos/workos-go/workloadidentity/githubactions
 ```
 
 ```go
-provider := githubactions.New("https://api.workos.com")
+provider := githubactions.New("urn:workos:client:client_01...")
 ```
 
 The workflow or job must grant the token permission:
@@ -105,7 +105,7 @@ go get github.com/workos/workos-go/workloadidentity/gcp
 ```
 
 ```go
-provider := gcp.New("https://api.workos.com")
+provider := gcp.New("urn:workos:client:client_01...")
 ```
 
 The token comes from the metadata server, for the default service account of the Compute Engine, GKE, Cloud Run or Cloud Functions workload.
@@ -120,14 +120,14 @@ go get github.com/workos/workos-go/workloadidentity/aws
 import workosaws "github.com/workos/workos-go/workloadidentity/aws"
 
 provider, err := workosaws.New(ctx, workosaws.Options{
-	Audience: "https://api.workos.com",
+	Audience: "urn:workos:client:client_01...",
 	Region:   "us-east-1", // optional when the AWS SDK can resolve a region
 })
 ```
 
 The token comes from STS `GetWebIdentityToken`, so the IAM identity needs the `sts:GetWebIdentityToken` permission. This is the only module that depends on the AWS SDK.
 
-Each call of the provider sends one STS request and gives up on it after 10 seconds. The AWS SDK's own retries are turned off for the provider's STS client, whatever `AWS_MAX_ATTEMPTS` says, because the exchange already calls the provider again when it retries.
+Each call of the provider sends one STS request and returns within 10 seconds. That limit includes the time the AWS SDK takes to get or renew the AWS credentials that sign the request. The AWS SDK's own retries are turned off for the provider's STS client, whatever `AWS_MAX_ATTEMPTS` says, because the exchange already calls the provider again when it retries.
 
 **Anything else**
 

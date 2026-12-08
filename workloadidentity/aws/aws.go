@@ -5,7 +5,7 @@
 // representing the workload's IAM identity. Pass it to the WorkOS SDK as the
 // identity token provider:
 //
-//	provider, err := aws.New(ctx, aws.Options{Audience: "https://api.workos.com"})
+//	provider, err := aws.New(ctx, aws.Options{Audience: "urn:workos:client:client_01..."})
 //	if err != nil {
 //		log.Fatal(err)
 //	}
@@ -19,9 +19,11 @@
 //
 // This module does not depend on the WorkOS SDK, and it is the only place the
 // AWS SDK is needed. The provider is a plain function and does no caching.
-// Each call sends one STS request and gives up on it after 10 seconds: the
-// AWS SDK's own retries are turned off for the provider's STS client, because
-// the WorkOS SDK calls the provider again when it retries the token exchange.
+// Each call sends one STS request and returns within 10 seconds: the AWS
+// SDK's own retries are turned off for the provider's STS client, because the
+// WorkOS SDK calls the provider again when it retries the token exchange. The
+// 10 seconds include the time the AWS SDK takes to get or renew the AWS
+// credentials that sign the request.
 package aws
 
 import (
@@ -46,14 +48,15 @@ const signingAlgorithm = "RS256"
 const globalRegion = "aws-global"
 
 // requestTimeout limits one STS request twice: connecting, and the request as
-// a whole. It is the limit the GitHub Actions and Google Cloud providers use.
+// a whole. It also limits one call of the provider. It is the limit the
+// GitHub Actions and Google Cloud providers use.
 const requestTimeout = 10 * time.Second
 
 // Options configures New.
 type Options struct {
-	// Audience is the audience the token is issued for. It must match the
-	// audience of the trust rule in WorkOS; the conventional value is
-	// "https://api.workos.com". Required.
+	// Audience is the audience the token is issued for: the audience of the
+	// client, "urn:workos:client:<client_id>", which WorkOS sets from the
+	// client ID. Required.
 	Audience string
 	// Region is the AWS region whose STS endpoint issues the token. Optional
 	// when the AWS SDK can resolve one, from AWS_REGION or the shared
@@ -72,6 +75,8 @@ var (
 	newTokenIssuer = func(cfg awssdk.Config) tokenIssuer {
 		return sts.NewFromConfig(cfg, oneRequestWithin(requestTimeout))
 	}
+	// callTimeout limits one call of the provider.
+	callTimeout = requestTimeout
 )
 
 // oneRequestWithin makes an STS client send each call as one request and give
@@ -85,7 +90,7 @@ var (
 //
 // Only this client changes. The AWS configuration it was built from, and with
 // it the credential chain, keep the retry settings and the HTTP client they
-// have.
+// have. The limit on one call of the provider covers the credential chain.
 func oneRequestWithin(limit time.Duration) func(*sts.Options) {
 	return func(o *sts.Options) {
 		// Both are set: the STS client adds error codes of its own to the
@@ -134,7 +139,15 @@ func New(ctx context.Context, opts Options) (func(ctx context.Context) (string, 
 	}
 
 	issuer := newTokenIssuer(cfg)
+	limit := callTimeout
 	return func(ctx context.Context) (string, error) {
+		// The limits on the STS client start when the request is sent. Before
+		// that, the AWS SDK gets or renews the AWS credentials that sign the
+		// request, for example with a call to STS for a role, and it retries
+		// that call by its own rules. This limit covers the call as a whole.
+		ctx, cancel := context.WithTimeout(ctx, limit)
+		defer cancel()
+
 		// DurationSeconds is left unset, so STS applies its default lifetime.
 		out, err := issuer.GetWebIdentityToken(ctx, &sts.GetWebIdentityTokenInput{
 			Audience:         []string{opts.Audience},
