@@ -14,6 +14,461 @@ type PipeService struct {
 	client *Client
 }
 
+// PipesListOrganizationDataIntegrationConfigurationsParams contains the parameters for ListOrganizationDataIntegrationConfigurations.
+type PipesListOrganizationDataIntegrationConfigurationsParams struct {
+	// Ownership is select the provider configuration for `user` connections or `organization` shared connections. Defaults to `user`; never falls back to the other ownership.
+	// Defaults to "user".
+	Ownership *PipesOwnership `url:"ownership,omitempty" json:"-"`
+}
+
+// ListOrganizationDataIntegrationConfigurations list providers for an organization
+// Returns a list of all providers available to the specified organization, along with any configured custom OAuth scopes, enabled state, and organization-managed credentials where applicable.
+func (s *PipeService) ListOrganizationDataIntegrationConfigurations(ctx context.Context, organizationID string, params *PipesListOrganizationDataIntegrationConfigurationsParams, opts ...RequestOption) (*DataIntegrationConfigurationListResponse, error) {
+	var result DataIntegrationConfigurationListResponse
+	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/organizations/%s/data_integration_configurations", url.PathEscape(organizationID)), params, nil, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// PipesUpdateOrganizationDataIntegrationConfigurationParams contains the parameters for UpdateOrganizationDataIntegrationConfiguration.
+type PipesUpdateOrganizationDataIntegrationConfigurationParams struct {
+	// Enabled is whether the provider is enabled for the organization.
+	Enabled *bool `json:"enabled,omitempty" url:"-"`
+	// Scopes is the OAuth scopes to request for the organization. Pass `null` to inherit the provider scopes.
+	Scopes []string `json:"scopes,omitempty" url:"-"`
+	// ClientID is the OAuth client ID of the organization's own application. Providing it replaces the stored credentials. Omit both fields to preserve them. Only accepted for providers whose credentials are supplied by the organization.
+	ClientID *string `json:"client_id,omitempty" url:"-"`
+	// ClientSecret is the OAuth client secret of the organization's own application. Requires `client_id`. Omit it for eligible public OAuth clients.
+	ClientSecret *string `json:"client_secret,omitempty" url:"-"`
+	// Config is provider-specific config values to set for the organization, keyed by config field. Only fields the provider declares are accepted, and each value must match that field's pattern. Accepted only for providers whose credentials are organization-managed; for shared or custom credential providers, config belongs on the integration itself (via the data-integrations API) and supplying it here is rejected.
+	Config map[string]string `json:"config,omitempty" url:"-"`
+	// Ownership is select the provider configuration for `user` connections or `organization` shared connections. Defaults to `user`; never falls back to the other ownership.
+	// Defaults to "user".
+	Ownership *PipesOwnership `url:"ownership,omitempty" json:"-"`
+	// NullFields lists JSON field names to send as an explicit null,
+	// clearing the corresponding value (e.g. []string{"external_id"}).
+	NullFields []string `json:"-" url:"-"`
+}
+
+// MarshalJSON implements json.Marshaler for PipesUpdateOrganizationDataIntegrationConfigurationParams.
+func (p PipesUpdateOrganizationDataIntegrationConfigurationParams) MarshalJSON() ([]byte, error) {
+	type Alias PipesUpdateOrganizationDataIntegrationConfigurationParams
+	data, err := json.Marshal(Alias(p))
+	if err != nil {
+		return nil, err
+	}
+	if len(p.NullFields) == 0 {
+		return data, nil
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, err
+	}
+	nullable := map[string]bool{
+		"scopes": true,
+	}
+	for _, f := range p.NullFields {
+		if !nullable[f] {
+			return nil, fmt.Errorf("PipesUpdateOrganizationDataIntegrationConfigurationParams: %q is not a nullable field", f)
+		}
+		m[f] = nil
+	}
+	return json.Marshal(m)
+}
+
+// UpdateOrganizationDataIntegrationConfiguration configure a provider for an organization
+// Creates or updates an organization's provider configuration. Use this endpoint to enable or disable a provider, set custom OAuth scopes, or supply organization-managed OAuth credentials.
+func (s *PipeService) UpdateOrganizationDataIntegrationConfiguration(ctx context.Context, organizationID string, slug string, params *PipesUpdateOrganizationDataIntegrationConfigurationParams, opts ...RequestOption) (*DataIntegrationConfigurationResponse, error) {
+	var result DataIntegrationConfigurationResponse
+	_, err := s.client.request(ctx, "PUT", fmt.Sprintf("/organizations/%s/data_integration_configurations/%s", url.PathEscape(organizationID), url.PathEscape(slug)), params, params, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// PipesGetOrganizationConnectedAccountParams contains the parameters for GetOrganizationConnectedAccount.
+type PipesGetOrganizationConnectedAccountParams struct {
+	// SupportsMultipleConnections is set to `true` to use the plural connection contract. When omitted or `false`, only the compatibility connection is considered.
+	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
+	// ConnectedAccountID is a [connected account](https://workos.com/docs/reference/pipes/connected-account) identifier. Use this to select a specific connection when the organization has several for this provider.
+	ConnectedAccountID *string `url:"connected_account_id,omitempty" json:"-"`
+}
+
+// GetOrganizationConnectedAccount get an organization connected account
+// Retrieves an organization's [connected account](https://workos.com/docs/reference/pipes/connected-account) for a specific provider.
+func (s *PipeService) GetOrganizationConnectedAccount(ctx context.Context, organizationID string, slug string, params *PipesGetOrganizationConnectedAccountParams, opts ...RequestOption) (*ConnectedAccount, error) {
+	var result ConnectedAccount
+	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/organizations/%s/connected_accounts/%s", url.PathEscape(organizationID), url.PathEscape(slug)), params, nil, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// PipesCreateOrganizationConnectedAccountParams contains the parameters for CreateOrganizationConnectedAccount.
+type PipesCreateOrganizationConnectedAccountParams struct {
+	// AccountDisplayName is a mutable, non-unique connection label; null clears it. Not an account identifier.
+	AccountDisplayName *string `json:"account_display_name,omitempty" url:"-"`
+	// AccountIdentifier is a developer-attested account identifier; null clears it.
+	AccountIdentifier *string `json:"account_identifier,omitempty" url:"-"`
+	// Config is installation-scoped provider configuration for this connection, such as Salesforce salesforce_host. Imports apply supplied values over installation-scoped integration pins and inherit other config from the credential source. Credential-bearing imports must satisfy required configuration even when config is omitted or {}. On update, a supplied object replaces installation-scoped values; omitted config preserves the stored snapshot. Stored integration-scoped values remain bound to the OAuth client and cannot be overridden or replaced with current integration pins. Replacements must satisfy required configuration; {} and empty-string values clear installation-scoped values only when the result is valid. Provider defaults count toward completeness but are resolved at read time, not stored. Only tokenless needs_reauthorization placeholders may remain incomplete; attaching their first tokens validates configuration even when config is omitted. Unrelated updates do not revalidate unchanged configuration. Clearing salesforce_host falls back to login.salesforce.com, which may not work for sandbox or My Domain-only connections.
+	Config map[string]string `json:"config,omitempty" url:"-"`
+	// AccessToken is the OAuth access token for the connected account.
+	AccessToken *string `json:"access_token,omitempty" url:"-"`
+	// RefreshToken is the OAuth refresh token for the connected account.
+	RefreshToken *string `json:"refresh_token,omitempty" url:"-"`
+	// ExpiresAt is the ISO-8601 timestamp when the access token expires. Required when `access_token` is provided for tokens that expire.
+	ExpiresAt *string `json:"expires_at,omitempty" url:"-"`
+	// Scopes is the OAuth scopes granted for this connection.
+	Scopes []string `json:"scopes,omitempty" url:"-"`
+	// State is explicitly set the state of the connected account. When omitted, the state is derived from the token combination provided.
+	State *CreateOrganizationConnectedAccountState `json:"state,omitempty" url:"-"`
+	// UserID is the [User](https://workos.com/docs/reference/authkit/user) identifier of the organization member on whose behalf the connected account is being imported or updated. The user must be an active member of the organization.
+	UserID string `json:"user_id" url:"-"`
+	// Metadata is provider token-response metadata to preserve during import, such as Salesforce instance_url. Only allowlisted, non-sensitive scalar fields from this provider are accepted, including nested fields. Provider refresh responses can update these values. Not accepted on update.
+	Metadata map[string]interface{} `json:"metadata,omitempty" url:"-"`
+	// ConnectionIntent is set to `add` to create another connected account. Omit this field for permanent compatibility behavior.
+	ConnectionIntent *string `json:"connection_intent,omitempty" url:"-"`
+	// NullFields lists JSON field names to send as an explicit null,
+	// clearing the corresponding value (e.g. []string{"external_id"}).
+	NullFields []string `json:"-" url:"-"`
+}
+
+// MarshalJSON implements json.Marshaler for PipesCreateOrganizationConnectedAccountParams.
+func (p PipesCreateOrganizationConnectedAccountParams) MarshalJSON() ([]byte, error) {
+	type Alias PipesCreateOrganizationConnectedAccountParams
+	data, err := json.Marshal(Alias(p))
+	if err != nil {
+		return nil, err
+	}
+	if len(p.NullFields) == 0 {
+		return data, nil
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, err
+	}
+	nullable := map[string]bool{
+		"account_display_name": true,
+		"account_identifier":   true,
+	}
+	for _, f := range p.NullFields {
+		if !nullable[f] {
+			return nil, fmt.Errorf("PipesCreateOrganizationConnectedAccountParams: %q is not a nullable field", f)
+		}
+		m[f] = nil
+	}
+	return json.Marshal(m)
+}
+
+// CreateOrganizationConnectedAccount import an organization connected account
+// Imports an organization-owned [connected account](https://workos.com/docs/reference/pipes/connected-account) by providing OAuth tokens directly. Omit `connection_intent` to create only the compatibility connection, or set it to `add` to explicitly create another connection. This creation-only endpoint does not accept `connected_account_id` or reauthorization intent.
+func (s *PipeService) CreateOrganizationConnectedAccount(ctx context.Context, organizationID string, slug string, params *PipesCreateOrganizationConnectedAccountParams, opts ...RequestOption) (*ConnectedAccount, error) {
+	var result ConnectedAccount
+	_, err := s.client.request(ctx, "POST", fmt.Sprintf("/organizations/%s/connected_accounts/%s", url.PathEscape(organizationID), url.PathEscape(slug)), nil, params, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// PipesUpdateOrganizationConnectedAccountParams contains the parameters for UpdateOrganizationConnectedAccount.
+type PipesUpdateOrganizationConnectedAccountParams struct {
+	// AccountDisplayName is a mutable, non-unique connection label; null clears it. Not an account identifier.
+	AccountDisplayName *string `json:"account_display_name,omitempty" url:"-"`
+	// AccountIdentifier is a developer-attested account identifier; null clears it.
+	AccountIdentifier *string `json:"account_identifier,omitempty" url:"-"`
+	// Config is installation-scoped provider configuration for this connection, such as Salesforce salesforce_host. Imports apply supplied values over installation-scoped integration pins and inherit other config from the credential source. Credential-bearing imports must satisfy required configuration even when config is omitted or {}. On update, a supplied object replaces installation-scoped values; omitted config preserves the stored snapshot. Stored integration-scoped values remain bound to the OAuth client and cannot be overridden or replaced with current integration pins. Replacements must satisfy required configuration; {} and empty-string values clear installation-scoped values only when the result is valid. Provider defaults count toward completeness but are resolved at read time, not stored. Only tokenless needs_reauthorization placeholders may remain incomplete; attaching their first tokens validates configuration even when config is omitted. Unrelated updates do not revalidate unchanged configuration. Clearing salesforce_host falls back to login.salesforce.com, which may not work for sandbox or My Domain-only connections.
+	Config map[string]string `json:"config,omitempty" url:"-"`
+	// AccessToken is the OAuth access token for the connected account.
+	AccessToken *string `json:"access_token,omitempty" url:"-"`
+	// RefreshToken is the OAuth refresh token for the connected account.
+	RefreshToken *string `json:"refresh_token,omitempty" url:"-"`
+	// ExpiresAt is the ISO-8601 timestamp when the access token expires. Required when `access_token` is provided for tokens that expire.
+	ExpiresAt *string `json:"expires_at,omitempty" url:"-"`
+	// Scopes is the OAuth scopes granted for this connection.
+	Scopes []string `json:"scopes,omitempty" url:"-"`
+	// State is explicitly set the state of the connected account. When omitted, the state is derived from the token combination provided.
+	State *OrganizationConnectedAccountState `json:"state,omitempty" url:"-"`
+	// UserID is the [User](https://workos.com/docs/reference/authkit/user) identifier of the organization member on whose behalf the connected account is being imported or updated. The user must be an active member of the organization.
+	UserID string `json:"user_id" url:"-"`
+	// SupportsMultipleConnections is accepted for compatibility; does not change update targeting. Omit intent and selector to update the compatibility connection, or supply `connected_account_id` to update an exact connection.
+	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
+	// ConnectedAccountID is a [connected account](https://workos.com/docs/reference/pipes/connected-account) identifier. Use this to select the connection to update.
+	ConnectedAccountID *string `url:"connected_account_id,omitempty" json:"-"`
+	// ConnectionIntent is set to `reauthorize` with `connected_account_id` to update one exact connection. The intent may be omitted when supplying an ID. Omit both for permanent compatibility behavior.
+	ConnectionIntent *string `url:"connection_intent,omitempty" json:"-"`
+	// NullFields lists JSON field names to send as an explicit null,
+	// clearing the corresponding value (e.g. []string{"external_id"}).
+	NullFields []string `json:"-" url:"-"`
+}
+
+// MarshalJSON implements json.Marshaler for PipesUpdateOrganizationConnectedAccountParams.
+func (p PipesUpdateOrganizationConnectedAccountParams) MarshalJSON() ([]byte, error) {
+	type Alias PipesUpdateOrganizationConnectedAccountParams
+	data, err := json.Marshal(Alias(p))
+	if err != nil {
+		return nil, err
+	}
+	if len(p.NullFields) == 0 {
+		return data, nil
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, err
+	}
+	nullable := map[string]bool{
+		"account_display_name": true,
+		"account_identifier":   true,
+	}
+	for _, f := range p.NullFields {
+		if !nullable[f] {
+			return nil, fmt.Errorf("PipesUpdateOrganizationConnectedAccountParams: %q is not a nullable field", f)
+		}
+		m[f] = nil
+	}
+	return json.Marshal(m)
+}
+
+// UpdateOrganizationConnectedAccount update an organization connected account
+// Updates an organization's [connected account](https://workos.com/docs/reference/pipes/connected-account) tokens, scopes, state, or provider configuration for a specific provider.
+func (s *PipeService) UpdateOrganizationConnectedAccount(ctx context.Context, organizationID string, slug string, params *PipesUpdateOrganizationConnectedAccountParams, opts ...RequestOption) (*ConnectedAccount, error) {
+	var result ConnectedAccount
+	_, err := s.client.request(ctx, "PUT", fmt.Sprintf("/organizations/%s/connected_accounts/%s", url.PathEscape(organizationID), url.PathEscape(slug)), params, params, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// PipesDeleteOrganizationConnectedAccountParams contains the parameters for DeleteOrganizationConnectedAccount.
+type PipesDeleteOrganizationConnectedAccountParams struct {
+	// SupportsMultipleConnections is set to `true` to use the plural connection contract. When omitted or `false`, only the compatibility connection is considered.
+	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
+	// ConnectedAccountID is a [connected account](https://workos.com/docs/reference/pipes/connected-account) identifier. Use this to select the connection to delete.
+	ConnectedAccountID *string `url:"connected_account_id,omitempty" json:"-"`
+}
+
+// DeleteOrganizationConnectedAccount delete an organization connected account
+// Disconnects the organization's account for the provider, including removing any stored access and refresh tokens. A member will need to reauthorize if the organization wants to reconnect. This does not revoke access on the provider side.
+func (s *PipeService) DeleteOrganizationConnectedAccount(ctx context.Context, organizationID string, slug string, params *PipesDeleteOrganizationConnectedAccountParams, opts ...RequestOption) error {
+	_, err := s.client.request(ctx, "DELETE", fmt.Sprintf("/organizations/%s/connected_accounts/%s", url.PathEscape(organizationID), url.PathEscape(slug)), params, nil, nil, opts)
+	return err
+}
+
+// PipesListOrganizationDataProvidersParams contains the parameters for ListOrganizationDataProviders.
+type PipesListOrganizationDataProvidersParams struct {
+	// SupportsMultipleConnections is set to `true` to use the plural connection contract. When omitted or `false`, only the compatibility connection is considered.
+	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
+}
+
+// ListOrganizationDataProviders list providers for an organization
+// Retrieves the organization-owned providers configured for your environment and the organization's [connected account](https://workos.com/docs/reference/pipes/connected-account) information for each. Providers owned by individual users are not included.
+func (s *PipeService) ListOrganizationDataProviders(ctx context.Context, organizationID string, params *PipesListOrganizationDataProvidersParams, opts ...RequestOption) (*DataIntegrationsListResponse, error) {
+	var result DataIntegrationsListResponse
+	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/organizations/%s/data_providers", url.PathEscape(organizationID)), params, nil, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// PipesGetUserConnectedAccountParams contains the parameters for GetUserConnectedAccount.
+type PipesGetUserConnectedAccountParams struct {
+	// OrganizationID is an [Organization](https://workos.com/docs/reference/organization) identifier. Optional parameter if the connection is scoped to an organization.
+	OrganizationID *string `url:"organization_id,omitempty" json:"-"`
+	// SupportsMultipleConnections is set to `true` to use the plural connection contract. When omitted or `false`, only the compatibility connection is considered.
+	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
+	// ConnectedAccountID is a [connected account](https://workos.com/docs/reference/pipes/connected-account) identifier. Use this to select a specific connection when the user has several for this provider.
+	ConnectedAccountID *string `url:"connected_account_id,omitempty" json:"-"`
+}
+
+// GetUserConnectedAccount get a connected account
+// Retrieves a user's [connected account](https://workos.com/docs/reference/pipes/connected-account) for a specific provider.
+func (s *PipeService) GetUserConnectedAccount(ctx context.Context, userID string, slug string, params *PipesGetUserConnectedAccountParams, opts ...RequestOption) (*ConnectedAccount, error) {
+	var result ConnectedAccount
+	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/user_management/users/%s/connected_accounts/%s", url.PathEscape(userID), url.PathEscape(slug)), params, nil, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// PipesCreateUserConnectedAccountParams contains the parameters for CreateUserConnectedAccount.
+type PipesCreateUserConnectedAccountParams struct {
+	// AccountDisplayName is a mutable, non-unique connection label; null clears it. Not an account identifier.
+	AccountDisplayName *string `json:"account_display_name,omitempty" url:"-"`
+	// AccountIdentifier is a developer-attested account identifier; null clears it.
+	AccountIdentifier *string `json:"account_identifier,omitempty" url:"-"`
+	// Config is installation-scoped provider configuration for this connection, such as Salesforce salesforce_host. Imports apply supplied values over installation-scoped integration pins and inherit other config from the credential source. Credential-bearing imports must satisfy required configuration even when config is omitted or {}. On update, a supplied object replaces installation-scoped values; omitted config preserves the stored snapshot. Stored integration-scoped values remain bound to the OAuth client and cannot be overridden or replaced with current integration pins. Replacements must satisfy required configuration; {} and empty-string values clear installation-scoped values only when the result is valid. Provider defaults count toward completeness but are resolved at read time, not stored. Only tokenless needs_reauthorization placeholders may remain incomplete; attaching their first tokens validates configuration even when config is omitted. Unrelated updates do not revalidate unchanged configuration. Clearing salesforce_host falls back to login.salesforce.com, which may not work for sandbox or My Domain-only connections.
+	Config map[string]string `json:"config,omitempty" url:"-"`
+	// AccessToken is the OAuth access token for the connected account.
+	AccessToken *string `json:"access_token,omitempty" url:"-"`
+	// RefreshToken is the OAuth refresh token for the connected account.
+	RefreshToken *string `json:"refresh_token,omitempty" url:"-"`
+	// ExpiresAt is the ISO-8601 timestamp when the access token expires. Required when `access_token` is provided for tokens that expire.
+	ExpiresAt *string `json:"expires_at,omitempty" url:"-"`
+	// Scopes is the OAuth scopes granted for this connection.
+	Scopes []string `json:"scopes,omitempty" url:"-"`
+	// State is explicitly set the state of the connected account. When omitted, the state is derived from the token combination provided.
+	State *CreateConnectedAccountState `json:"state,omitempty" url:"-"`
+	// Metadata is provider token-response metadata to preserve during import, such as Salesforce instance_url. Only allowlisted, non-sensitive scalar fields from this provider are accepted, including nested fields. Provider refresh responses can update these values. Not accepted on update.
+	Metadata map[string]interface{} `json:"metadata,omitempty" url:"-"`
+	// ConnectionIntent is set to `add` to create another connected account. Omit this field for permanent compatibility behavior.
+	ConnectionIntent *string `json:"connection_intent,omitempty" url:"-"`
+	// OrganizationID is an [Organization](https://workos.com/docs/reference/organization) identifier. Optional parameter if the connection is scoped to an organization.
+	OrganizationID *string `url:"organization_id,omitempty" json:"-"`
+	// NullFields lists JSON field names to send as an explicit null,
+	// clearing the corresponding value (e.g. []string{"external_id"}).
+	NullFields []string `json:"-" url:"-"`
+}
+
+// MarshalJSON implements json.Marshaler for PipesCreateUserConnectedAccountParams.
+func (p PipesCreateUserConnectedAccountParams) MarshalJSON() ([]byte, error) {
+	type Alias PipesCreateUserConnectedAccountParams
+	data, err := json.Marshal(Alias(p))
+	if err != nil {
+		return nil, err
+	}
+	if len(p.NullFields) == 0 {
+		return data, nil
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, err
+	}
+	nullable := map[string]bool{
+		"account_display_name": true,
+		"account_identifier":   true,
+	}
+	for _, f := range p.NullFields {
+		if !nullable[f] {
+			return nil, fmt.Errorf("PipesCreateUserConnectedAccountParams: %q is not a nullable field", f)
+		}
+		m[f] = nil
+	}
+	return json.Marshal(m)
+}
+
+// CreateUserConnectedAccount import a connected account
+// Imports a [connected account](https://workos.com/docs/reference/pipes/connected-account) for a user by providing OAuth tokens directly. Use this to migrate existing connections or set up connections without going through the OAuth flow.
+func (s *PipeService) CreateUserConnectedAccount(ctx context.Context, userID string, slug string, params *PipesCreateUserConnectedAccountParams, opts ...RequestOption) (*ConnectedAccount, error) {
+	var result ConnectedAccount
+	_, err := s.client.request(ctx, "POST", fmt.Sprintf("/user_management/users/%s/connected_accounts/%s", url.PathEscape(userID), url.PathEscape(slug)), params, params, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// PipesUpdateUserConnectedAccountParams contains the parameters for UpdateUserConnectedAccount.
+type PipesUpdateUserConnectedAccountParams struct {
+	// AccountDisplayName is a mutable, non-unique connection label; null clears it. Not an account identifier.
+	AccountDisplayName *string `json:"account_display_name,omitempty" url:"-"`
+	// AccountIdentifier is a developer-attested account identifier; null clears it.
+	AccountIdentifier *string `json:"account_identifier,omitempty" url:"-"`
+	// Config is installation-scoped provider configuration for this connection, such as Salesforce salesforce_host. Imports apply supplied values over installation-scoped integration pins and inherit other config from the credential source. Credential-bearing imports must satisfy required configuration even when config is omitted or {}. On update, a supplied object replaces installation-scoped values; omitted config preserves the stored snapshot. Stored integration-scoped values remain bound to the OAuth client and cannot be overridden or replaced with current integration pins. Replacements must satisfy required configuration; {} and empty-string values clear installation-scoped values only when the result is valid. Provider defaults count toward completeness but are resolved at read time, not stored. Only tokenless needs_reauthorization placeholders may remain incomplete; attaching their first tokens validates configuration even when config is omitted. Unrelated updates do not revalidate unchanged configuration. Clearing salesforce_host falls back to login.salesforce.com, which may not work for sandbox or My Domain-only connections.
+	Config map[string]string `json:"config,omitempty" url:"-"`
+	// AccessToken is the OAuth access token for the connected account.
+	AccessToken *string `json:"access_token,omitempty" url:"-"`
+	// RefreshToken is the OAuth refresh token for the connected account.
+	RefreshToken *string `json:"refresh_token,omitempty" url:"-"`
+	// ExpiresAt is the ISO-8601 timestamp when the access token expires. Required when `access_token` is provided for tokens that expire.
+	ExpiresAt *string `json:"expires_at,omitempty" url:"-"`
+	// Scopes is the OAuth scopes granted for this connection.
+	Scopes []string `json:"scopes,omitempty" url:"-"`
+	// State is explicitly set the state of the connected account. When omitted, the state is derived from the token combination provided.
+	State *ConnectedAccountInputState `json:"state,omitempty" url:"-"`
+	// OrganizationID is an [Organization](https://workos.com/docs/reference/organization) identifier. Optional parameter if the connection is scoped to an organization.
+	OrganizationID *string `url:"organization_id,omitempty" json:"-"`
+	// SupportsMultipleConnections is accepted for compatibility; does not change update targeting. Omit intent and selector to update the compatibility connection, or supply `connected_account_id` to update an exact connection.
+	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
+	// ConnectedAccountID is a [connected account](https://workos.com/docs/reference/pipes/connected-account) identifier. Use this to select the connection to update.
+	ConnectedAccountID *string `url:"connected_account_id,omitempty" json:"-"`
+	// ConnectionIntent is set to `reauthorize` with `connected_account_id` to update one exact connection. The intent may be omitted when supplying an ID. Omit both for permanent compatibility behavior.
+	ConnectionIntent *string `url:"connection_intent,omitempty" json:"-"`
+	// NullFields lists JSON field names to send as an explicit null,
+	// clearing the corresponding value (e.g. []string{"external_id"}).
+	NullFields []string `json:"-" url:"-"`
+}
+
+// MarshalJSON implements json.Marshaler for PipesUpdateUserConnectedAccountParams.
+func (p PipesUpdateUserConnectedAccountParams) MarshalJSON() ([]byte, error) {
+	type Alias PipesUpdateUserConnectedAccountParams
+	data, err := json.Marshal(Alias(p))
+	if err != nil {
+		return nil, err
+	}
+	if len(p.NullFields) == 0 {
+		return data, nil
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, err
+	}
+	nullable := map[string]bool{
+		"account_display_name": true,
+		"account_identifier":   true,
+	}
+	for _, f := range p.NullFields {
+		if !nullable[f] {
+			return nil, fmt.Errorf("PipesUpdateUserConnectedAccountParams: %q is not a nullable field", f)
+		}
+		m[f] = nil
+	}
+	return json.Marshal(m)
+}
+
+// UpdateUserConnectedAccount update a connected account
+// Updates a user's [connected account](https://workos.com/docs/reference/pipes/connected-account) tokens, scopes, state, or provider configuration for a specific provider.
+func (s *PipeService) UpdateUserConnectedAccount(ctx context.Context, userID string, slug string, params *PipesUpdateUserConnectedAccountParams, opts ...RequestOption) (*ConnectedAccount, error) {
+	var result ConnectedAccount
+	_, err := s.client.request(ctx, "PUT", fmt.Sprintf("/user_management/users/%s/connected_accounts/%s", url.PathEscape(userID), url.PathEscape(slug)), params, params, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// PipesDeleteUserConnectedAccountParams contains the parameters for DeleteUserConnectedAccount.
+type PipesDeleteUserConnectedAccountParams struct {
+	// OrganizationID is an [Organization](https://workos.com/docs/reference/organization) identifier. Optional parameter if the connection is scoped to an organization.
+	OrganizationID *string `url:"organization_id,omitempty" json:"-"`
+	// SupportsMultipleConnections is set to `true` to use the plural connection contract. When omitted or `false`, only the compatibility connection is considered.
+	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
+	// ConnectedAccountID is a [connected account](https://workos.com/docs/reference/pipes/connected-account) identifier. Use this to select the connection to delete.
+	ConnectedAccountID *string `url:"connected_account_id,omitempty" json:"-"`
+}
+
+// DeleteUserConnectedAccount delete a connected account
+// Disconnects WorkOS's account for the user, including removing any stored access and refresh tokens. The user will need to reauthorize if they want to reconnect. Access is not revoked on the provider side, except for the WorkOS OAuth provider, whose underlying AuthKit grant is revoked.
+func (s *PipeService) DeleteUserConnectedAccount(ctx context.Context, userID string, slug string, params *PipesDeleteUserConnectedAccountParams, opts ...RequestOption) error {
+	_, err := s.client.request(ctx, "DELETE", fmt.Sprintf("/user_management/users/%s/connected_accounts/%s", url.PathEscape(userID), url.PathEscape(slug)), params, nil, nil, opts)
+	return err
+}
+
+// PipesListUserDataProvidersParams contains the parameters for ListUserDataProviders.
+type PipesListUserDataProvidersParams struct {
+	// OrganizationID is an [Organization](https://workos.com/docs/reference/organization) identifier. Optional parameter to filter connections for a specific organization.
+	OrganizationID *string `url:"organization_id,omitempty" json:"-"`
+	// SupportsMultipleConnections is set to `true` to use the plural connection contract. When omitted or `false`, only the compatibility connection is considered.
+	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
+}
+
+// ListUserDataProviders list providers for a user
+// Retrieves a list of available providers and the user's connection status for each. Returns all providers configured for your environment, along with the user's [connected account](https://workos.com/docs/reference/pipes/connected-account) information where applicable.
+func (s *PipeService) ListUserDataProviders(ctx context.Context, userID string, params *PipesListUserDataProvidersParams, opts ...RequestOption) (*DataIntegrationsListResponse, error) {
+	var result DataIntegrationsListResponse
+	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/user_management/users/%s/data_providers", url.PathEscape(userID)), params, nil, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // PipesListDataIntegrationsParams contains the parameters for ListDataIntegrations.
 type PipesListDataIntegrationsParams struct {
 	PaginationParams
@@ -648,386 +1103,6 @@ func (p PipesGetAccessTokenParams) MarshalJSON() ([]byte, error) {
 func (s *PipeService) GetAccessToken(ctx context.Context, provider string, params *PipesGetAccessTokenParams, opts ...RequestOption) (*DataIntegrationAccessTokenResponse, error) {
 	var result DataIntegrationAccessTokenResponse
 	_, err := s.client.request(ctx, "POST", fmt.Sprintf("/data-integrations/%s/token", url.PathEscape(provider)), nil, params, &result, opts)
-	if err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// PipesGetOrganizationConnectedAccountParams contains the parameters for GetOrganizationConnectedAccount.
-type PipesGetOrganizationConnectedAccountParams struct {
-	// SupportsMultipleConnections is set to `true` to use the plural connection contract. When omitted or `false`, only the compatibility connection is considered.
-	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
-	// ConnectedAccountID is a [connected account](https://workos.com/docs/reference/pipes/connected-account) identifier. Use this to select a specific connection when the organization has several for this provider.
-	ConnectedAccountID *string `url:"connected_account_id,omitempty" json:"-"`
-}
-
-// GetOrganizationConnectedAccount get an organization connected account
-// Retrieves an organization's [connected account](https://workos.com/docs/reference/pipes/connected-account) for a specific provider.
-func (s *PipeService) GetOrganizationConnectedAccount(ctx context.Context, organizationID string, slug string, params *PipesGetOrganizationConnectedAccountParams, opts ...RequestOption) (*ConnectedAccount, error) {
-	var result ConnectedAccount
-	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/organizations/%s/connected_accounts/%s", url.PathEscape(organizationID), url.PathEscape(slug)), params, nil, &result, opts)
-	if err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// PipesCreateOrganizationConnectedAccountParams contains the parameters for CreateOrganizationConnectedAccount.
-type PipesCreateOrganizationConnectedAccountParams struct {
-	// AccountDisplayName is a mutable, non-unique connection label; null clears it. Not an account identifier.
-	AccountDisplayName *string `json:"account_display_name,omitempty" url:"-"`
-	// AccountIdentifier is a developer-attested account identifier; null clears it.
-	AccountIdentifier *string `json:"account_identifier,omitempty" url:"-"`
-	// Config is installation-scoped provider configuration for this connection, such as Salesforce salesforce_host. Imports apply supplied values over installation-scoped integration pins and inherit other config from the credential source. Credential-bearing imports must satisfy required configuration even when config is omitted or {}. On update, a supplied object replaces installation-scoped values; omitted config preserves the stored snapshot. Stored integration-scoped values remain bound to the OAuth client and cannot be overridden or replaced with current integration pins. Replacements must satisfy required configuration; {} and empty-string values clear installation-scoped values only when the result is valid. Provider defaults count toward completeness but are resolved at read time, not stored. Only tokenless needs_reauthorization placeholders may remain incomplete; attaching their first tokens validates configuration even when config is omitted. Unrelated updates do not revalidate unchanged configuration. Clearing salesforce_host falls back to login.salesforce.com, which may not work for sandbox or My Domain-only connections.
-	Config map[string]string `json:"config,omitempty" url:"-"`
-	// AccessToken is the OAuth access token for the connected account.
-	AccessToken *string `json:"access_token,omitempty" url:"-"`
-	// RefreshToken is the OAuth refresh token for the connected account.
-	RefreshToken *string `json:"refresh_token,omitempty" url:"-"`
-	// ExpiresAt is the ISO-8601 timestamp when the access token expires. Required when `access_token` is provided for tokens that expire.
-	ExpiresAt *string `json:"expires_at,omitempty" url:"-"`
-	// Scopes is the OAuth scopes granted for this connection.
-	Scopes []string `json:"scopes,omitempty" url:"-"`
-	// State is explicitly set the state of the connected account. When omitted, the state is derived from the token combination provided.
-	State *CreateOrganizationConnectedAccountState `json:"state,omitempty" url:"-"`
-	// UserID is the [User](https://workos.com/docs/reference/authkit/user) identifier of the organization member on whose behalf the connected account is being imported or updated. The user must be an active member of the organization.
-	UserID string `json:"user_id" url:"-"`
-	// Metadata is provider token-response metadata to preserve during import, such as Salesforce instance_url. Only allowlisted, non-sensitive scalar fields from this provider are accepted, including nested fields. Provider refresh responses can update these values. Not accepted on update.
-	Metadata map[string]interface{} `json:"metadata,omitempty" url:"-"`
-	// ConnectionIntent is set to `add` to create another connected account. Omit this field for permanent compatibility behavior.
-	ConnectionIntent *string `json:"connection_intent,omitempty" url:"-"`
-	// NullFields lists JSON field names to send as an explicit null,
-	// clearing the corresponding value (e.g. []string{"external_id"}).
-	NullFields []string `json:"-" url:"-"`
-}
-
-// MarshalJSON implements json.Marshaler for PipesCreateOrganizationConnectedAccountParams.
-func (p PipesCreateOrganizationConnectedAccountParams) MarshalJSON() ([]byte, error) {
-	type Alias PipesCreateOrganizationConnectedAccountParams
-	data, err := json.Marshal(Alias(p))
-	if err != nil {
-		return nil, err
-	}
-	if len(p.NullFields) == 0 {
-		return data, nil
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		return nil, err
-	}
-	nullable := map[string]bool{
-		"account_display_name": true,
-		"account_identifier":   true,
-	}
-	for _, f := range p.NullFields {
-		if !nullable[f] {
-			return nil, fmt.Errorf("PipesCreateOrganizationConnectedAccountParams: %q is not a nullable field", f)
-		}
-		m[f] = nil
-	}
-	return json.Marshal(m)
-}
-
-// CreateOrganizationConnectedAccount import an organization connected account
-// Imports an organization-owned [connected account](https://workos.com/docs/reference/pipes/connected-account) by providing OAuth tokens directly. Omit `connection_intent` to create only the compatibility connection, or set it to `add` to explicitly create another connection. This creation-only endpoint does not accept `connected_account_id` or reauthorization intent.
-func (s *PipeService) CreateOrganizationConnectedAccount(ctx context.Context, organizationID string, slug string, params *PipesCreateOrganizationConnectedAccountParams, opts ...RequestOption) (*ConnectedAccount, error) {
-	var result ConnectedAccount
-	_, err := s.client.request(ctx, "POST", fmt.Sprintf("/organizations/%s/connected_accounts/%s", url.PathEscape(organizationID), url.PathEscape(slug)), nil, params, &result, opts)
-	if err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// PipesUpdateOrganizationConnectedAccountParams contains the parameters for UpdateOrganizationConnectedAccount.
-type PipesUpdateOrganizationConnectedAccountParams struct {
-	// AccountDisplayName is a mutable, non-unique connection label; null clears it. Not an account identifier.
-	AccountDisplayName *string `json:"account_display_name,omitempty" url:"-"`
-	// AccountIdentifier is a developer-attested account identifier; null clears it.
-	AccountIdentifier *string `json:"account_identifier,omitempty" url:"-"`
-	// Config is installation-scoped provider configuration for this connection, such as Salesforce salesforce_host. Imports apply supplied values over installation-scoped integration pins and inherit other config from the credential source. Credential-bearing imports must satisfy required configuration even when config is omitted or {}. On update, a supplied object replaces installation-scoped values; omitted config preserves the stored snapshot. Stored integration-scoped values remain bound to the OAuth client and cannot be overridden or replaced with current integration pins. Replacements must satisfy required configuration; {} and empty-string values clear installation-scoped values only when the result is valid. Provider defaults count toward completeness but are resolved at read time, not stored. Only tokenless needs_reauthorization placeholders may remain incomplete; attaching their first tokens validates configuration even when config is omitted. Unrelated updates do not revalidate unchanged configuration. Clearing salesforce_host falls back to login.salesforce.com, which may not work for sandbox or My Domain-only connections.
-	Config map[string]string `json:"config,omitempty" url:"-"`
-	// AccessToken is the OAuth access token for the connected account.
-	AccessToken *string `json:"access_token,omitempty" url:"-"`
-	// RefreshToken is the OAuth refresh token for the connected account.
-	RefreshToken *string `json:"refresh_token,omitempty" url:"-"`
-	// ExpiresAt is the ISO-8601 timestamp when the access token expires. Required when `access_token` is provided for tokens that expire.
-	ExpiresAt *string `json:"expires_at,omitempty" url:"-"`
-	// Scopes is the OAuth scopes granted for this connection.
-	Scopes []string `json:"scopes,omitempty" url:"-"`
-	// State is explicitly set the state of the connected account. When omitted, the state is derived from the token combination provided.
-	State *OrganizationConnectedAccountState `json:"state,omitempty" url:"-"`
-	// UserID is the [User](https://workos.com/docs/reference/authkit/user) identifier of the organization member on whose behalf the connected account is being imported or updated. The user must be an active member of the organization.
-	UserID string `json:"user_id" url:"-"`
-	// SupportsMultipleConnections is accepted for compatibility; does not change update targeting. Omit intent and selector to update the compatibility connection, or supply `connected_account_id` to update an exact connection.
-	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
-	// ConnectedAccountID is a [connected account](https://workos.com/docs/reference/pipes/connected-account) identifier. Use this to select the connection to update.
-	ConnectedAccountID *string `url:"connected_account_id,omitempty" json:"-"`
-	// ConnectionIntent is set to `reauthorize` with `connected_account_id` to update one exact connection. The intent may be omitted when supplying an ID. Omit both for permanent compatibility behavior.
-	ConnectionIntent *string `url:"connection_intent,omitempty" json:"-"`
-	// NullFields lists JSON field names to send as an explicit null,
-	// clearing the corresponding value (e.g. []string{"external_id"}).
-	NullFields []string `json:"-" url:"-"`
-}
-
-// MarshalJSON implements json.Marshaler for PipesUpdateOrganizationConnectedAccountParams.
-func (p PipesUpdateOrganizationConnectedAccountParams) MarshalJSON() ([]byte, error) {
-	type Alias PipesUpdateOrganizationConnectedAccountParams
-	data, err := json.Marshal(Alias(p))
-	if err != nil {
-		return nil, err
-	}
-	if len(p.NullFields) == 0 {
-		return data, nil
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		return nil, err
-	}
-	nullable := map[string]bool{
-		"account_display_name": true,
-		"account_identifier":   true,
-	}
-	for _, f := range p.NullFields {
-		if !nullable[f] {
-			return nil, fmt.Errorf("PipesUpdateOrganizationConnectedAccountParams: %q is not a nullable field", f)
-		}
-		m[f] = nil
-	}
-	return json.Marshal(m)
-}
-
-// UpdateOrganizationConnectedAccount update an organization connected account
-// Updates an organization's [connected account](https://workos.com/docs/reference/pipes/connected-account) tokens, scopes, state, or provider configuration for a specific provider.
-func (s *PipeService) UpdateOrganizationConnectedAccount(ctx context.Context, organizationID string, slug string, params *PipesUpdateOrganizationConnectedAccountParams, opts ...RequestOption) (*ConnectedAccount, error) {
-	var result ConnectedAccount
-	_, err := s.client.request(ctx, "PUT", fmt.Sprintf("/organizations/%s/connected_accounts/%s", url.PathEscape(organizationID), url.PathEscape(slug)), params, params, &result, opts)
-	if err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// PipesDeleteOrganizationConnectedAccountParams contains the parameters for DeleteOrganizationConnectedAccount.
-type PipesDeleteOrganizationConnectedAccountParams struct {
-	// SupportsMultipleConnections is set to `true` to use the plural connection contract. When omitted or `false`, only the compatibility connection is considered.
-	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
-	// ConnectedAccountID is a [connected account](https://workos.com/docs/reference/pipes/connected-account) identifier. Use this to select the connection to delete.
-	ConnectedAccountID *string `url:"connected_account_id,omitempty" json:"-"`
-}
-
-// DeleteOrganizationConnectedAccount delete an organization connected account
-// Disconnects the organization's account for the provider, including removing any stored access and refresh tokens. A member will need to reauthorize if the organization wants to reconnect. This does not revoke access on the provider side.
-func (s *PipeService) DeleteOrganizationConnectedAccount(ctx context.Context, organizationID string, slug string, params *PipesDeleteOrganizationConnectedAccountParams, opts ...RequestOption) error {
-	_, err := s.client.request(ctx, "DELETE", fmt.Sprintf("/organizations/%s/connected_accounts/%s", url.PathEscape(organizationID), url.PathEscape(slug)), params, nil, nil, opts)
-	return err
-}
-
-// PipesListOrganizationDataProvidersParams contains the parameters for ListOrganizationDataProviders.
-type PipesListOrganizationDataProvidersParams struct {
-	// SupportsMultipleConnections is set to `true` to use the plural connection contract. When omitted or `false`, only the compatibility connection is considered.
-	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
-}
-
-// ListOrganizationDataProviders list providers for an organization
-// Retrieves the organization-owned providers configured for your environment and the organization's [connected account](https://workos.com/docs/reference/pipes/connected-account) information for each. Providers owned by individual users are not included.
-func (s *PipeService) ListOrganizationDataProviders(ctx context.Context, organizationID string, params *PipesListOrganizationDataProvidersParams, opts ...RequestOption) (*DataIntegrationsListResponse, error) {
-	var result DataIntegrationsListResponse
-	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/organizations/%s/data_providers", url.PathEscape(organizationID)), params, nil, &result, opts)
-	if err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// PipesGetUserConnectedAccountParams contains the parameters for GetUserConnectedAccount.
-type PipesGetUserConnectedAccountParams struct {
-	// OrganizationID is an [Organization](https://workos.com/docs/reference/organization) identifier. Optional parameter if the connection is scoped to an organization.
-	OrganizationID *string `url:"organization_id,omitempty" json:"-"`
-	// SupportsMultipleConnections is set to `true` to use the plural connection contract. When omitted or `false`, only the compatibility connection is considered.
-	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
-	// ConnectedAccountID is a [connected account](https://workos.com/docs/reference/pipes/connected-account) identifier. Use this to select a specific connection when the user has several for this provider.
-	ConnectedAccountID *string `url:"connected_account_id,omitempty" json:"-"`
-}
-
-// GetUserConnectedAccount get a connected account
-// Retrieves a user's [connected account](https://workos.com/docs/reference/pipes/connected-account) for a specific provider.
-func (s *PipeService) GetUserConnectedAccount(ctx context.Context, userID string, slug string, params *PipesGetUserConnectedAccountParams, opts ...RequestOption) (*ConnectedAccount, error) {
-	var result ConnectedAccount
-	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/user_management/users/%s/connected_accounts/%s", url.PathEscape(userID), url.PathEscape(slug)), params, nil, &result, opts)
-	if err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// PipesCreateUserConnectedAccountParams contains the parameters for CreateUserConnectedAccount.
-type PipesCreateUserConnectedAccountParams struct {
-	// AccountDisplayName is a mutable, non-unique connection label; null clears it. Not an account identifier.
-	AccountDisplayName *string `json:"account_display_name,omitempty" url:"-"`
-	// AccountIdentifier is a developer-attested account identifier; null clears it.
-	AccountIdentifier *string `json:"account_identifier,omitempty" url:"-"`
-	// Config is installation-scoped provider configuration for this connection, such as Salesforce salesforce_host. Imports apply supplied values over installation-scoped integration pins and inherit other config from the credential source. Credential-bearing imports must satisfy required configuration even when config is omitted or {}. On update, a supplied object replaces installation-scoped values; omitted config preserves the stored snapshot. Stored integration-scoped values remain bound to the OAuth client and cannot be overridden or replaced with current integration pins. Replacements must satisfy required configuration; {} and empty-string values clear installation-scoped values only when the result is valid. Provider defaults count toward completeness but are resolved at read time, not stored. Only tokenless needs_reauthorization placeholders may remain incomplete; attaching their first tokens validates configuration even when config is omitted. Unrelated updates do not revalidate unchanged configuration. Clearing salesforce_host falls back to login.salesforce.com, which may not work for sandbox or My Domain-only connections.
-	Config map[string]string `json:"config,omitempty" url:"-"`
-	// AccessToken is the OAuth access token for the connected account.
-	AccessToken *string `json:"access_token,omitempty" url:"-"`
-	// RefreshToken is the OAuth refresh token for the connected account.
-	RefreshToken *string `json:"refresh_token,omitempty" url:"-"`
-	// ExpiresAt is the ISO-8601 timestamp when the access token expires. Required when `access_token` is provided for tokens that expire.
-	ExpiresAt *string `json:"expires_at,omitempty" url:"-"`
-	// Scopes is the OAuth scopes granted for this connection.
-	Scopes []string `json:"scopes,omitempty" url:"-"`
-	// State is explicitly set the state of the connected account. When omitted, the state is derived from the token combination provided.
-	State *CreateConnectedAccountState `json:"state,omitempty" url:"-"`
-	// Metadata is provider token-response metadata to preserve during import, such as Salesforce instance_url. Only allowlisted, non-sensitive scalar fields from this provider are accepted, including nested fields. Provider refresh responses can update these values. Not accepted on update.
-	Metadata map[string]interface{} `json:"metadata,omitempty" url:"-"`
-	// ConnectionIntent is set to `add` to create another connected account. Omit this field for permanent compatibility behavior.
-	ConnectionIntent *string `json:"connection_intent,omitempty" url:"-"`
-	// OrganizationID is an [Organization](https://workos.com/docs/reference/organization) identifier. Optional parameter if the connection is scoped to an organization.
-	OrganizationID *string `url:"organization_id,omitempty" json:"-"`
-	// NullFields lists JSON field names to send as an explicit null,
-	// clearing the corresponding value (e.g. []string{"external_id"}).
-	NullFields []string `json:"-" url:"-"`
-}
-
-// MarshalJSON implements json.Marshaler for PipesCreateUserConnectedAccountParams.
-func (p PipesCreateUserConnectedAccountParams) MarshalJSON() ([]byte, error) {
-	type Alias PipesCreateUserConnectedAccountParams
-	data, err := json.Marshal(Alias(p))
-	if err != nil {
-		return nil, err
-	}
-	if len(p.NullFields) == 0 {
-		return data, nil
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		return nil, err
-	}
-	nullable := map[string]bool{
-		"account_display_name": true,
-		"account_identifier":   true,
-	}
-	for _, f := range p.NullFields {
-		if !nullable[f] {
-			return nil, fmt.Errorf("PipesCreateUserConnectedAccountParams: %q is not a nullable field", f)
-		}
-		m[f] = nil
-	}
-	return json.Marshal(m)
-}
-
-// CreateUserConnectedAccount import a connected account
-// Imports a [connected account](https://workos.com/docs/reference/pipes/connected-account) for a user by providing OAuth tokens directly. Use this to migrate existing connections or set up connections without going through the OAuth flow.
-func (s *PipeService) CreateUserConnectedAccount(ctx context.Context, userID string, slug string, params *PipesCreateUserConnectedAccountParams, opts ...RequestOption) (*ConnectedAccount, error) {
-	var result ConnectedAccount
-	_, err := s.client.request(ctx, "POST", fmt.Sprintf("/user_management/users/%s/connected_accounts/%s", url.PathEscape(userID), url.PathEscape(slug)), params, params, &result, opts)
-	if err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// PipesUpdateUserConnectedAccountParams contains the parameters for UpdateUserConnectedAccount.
-type PipesUpdateUserConnectedAccountParams struct {
-	// AccountDisplayName is a mutable, non-unique connection label; null clears it. Not an account identifier.
-	AccountDisplayName *string `json:"account_display_name,omitempty" url:"-"`
-	// AccountIdentifier is a developer-attested account identifier; null clears it.
-	AccountIdentifier *string `json:"account_identifier,omitempty" url:"-"`
-	// Config is installation-scoped provider configuration for this connection, such as Salesforce salesforce_host. Imports apply supplied values over installation-scoped integration pins and inherit other config from the credential source. Credential-bearing imports must satisfy required configuration even when config is omitted or {}. On update, a supplied object replaces installation-scoped values; omitted config preserves the stored snapshot. Stored integration-scoped values remain bound to the OAuth client and cannot be overridden or replaced with current integration pins. Replacements must satisfy required configuration; {} and empty-string values clear installation-scoped values only when the result is valid. Provider defaults count toward completeness but are resolved at read time, not stored. Only tokenless needs_reauthorization placeholders may remain incomplete; attaching their first tokens validates configuration even when config is omitted. Unrelated updates do not revalidate unchanged configuration. Clearing salesforce_host falls back to login.salesforce.com, which may not work for sandbox or My Domain-only connections.
-	Config map[string]string `json:"config,omitempty" url:"-"`
-	// AccessToken is the OAuth access token for the connected account.
-	AccessToken *string `json:"access_token,omitempty" url:"-"`
-	// RefreshToken is the OAuth refresh token for the connected account.
-	RefreshToken *string `json:"refresh_token,omitempty" url:"-"`
-	// ExpiresAt is the ISO-8601 timestamp when the access token expires. Required when `access_token` is provided for tokens that expire.
-	ExpiresAt *string `json:"expires_at,omitempty" url:"-"`
-	// Scopes is the OAuth scopes granted for this connection.
-	Scopes []string `json:"scopes,omitempty" url:"-"`
-	// State is explicitly set the state of the connected account. When omitted, the state is derived from the token combination provided.
-	State *ConnectedAccountInputState `json:"state,omitempty" url:"-"`
-	// OrganizationID is an [Organization](https://workos.com/docs/reference/organization) identifier. Optional parameter if the connection is scoped to an organization.
-	OrganizationID *string `url:"organization_id,omitempty" json:"-"`
-	// SupportsMultipleConnections is accepted for compatibility; does not change update targeting. Omit intent and selector to update the compatibility connection, or supply `connected_account_id` to update an exact connection.
-	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
-	// ConnectedAccountID is a [connected account](https://workos.com/docs/reference/pipes/connected-account) identifier. Use this to select the connection to update.
-	ConnectedAccountID *string `url:"connected_account_id,omitempty" json:"-"`
-	// ConnectionIntent is set to `reauthorize` with `connected_account_id` to update one exact connection. The intent may be omitted when supplying an ID. Omit both for permanent compatibility behavior.
-	ConnectionIntent *string `url:"connection_intent,omitempty" json:"-"`
-	// NullFields lists JSON field names to send as an explicit null,
-	// clearing the corresponding value (e.g. []string{"external_id"}).
-	NullFields []string `json:"-" url:"-"`
-}
-
-// MarshalJSON implements json.Marshaler for PipesUpdateUserConnectedAccountParams.
-func (p PipesUpdateUserConnectedAccountParams) MarshalJSON() ([]byte, error) {
-	type Alias PipesUpdateUserConnectedAccountParams
-	data, err := json.Marshal(Alias(p))
-	if err != nil {
-		return nil, err
-	}
-	if len(p.NullFields) == 0 {
-		return data, nil
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		return nil, err
-	}
-	nullable := map[string]bool{
-		"account_display_name": true,
-		"account_identifier":   true,
-	}
-	for _, f := range p.NullFields {
-		if !nullable[f] {
-			return nil, fmt.Errorf("PipesUpdateUserConnectedAccountParams: %q is not a nullable field", f)
-		}
-		m[f] = nil
-	}
-	return json.Marshal(m)
-}
-
-// UpdateUserConnectedAccount update a connected account
-// Updates a user's [connected account](https://workos.com/docs/reference/pipes/connected-account) tokens, scopes, state, or provider configuration for a specific provider.
-func (s *PipeService) UpdateUserConnectedAccount(ctx context.Context, userID string, slug string, params *PipesUpdateUserConnectedAccountParams, opts ...RequestOption) (*ConnectedAccount, error) {
-	var result ConnectedAccount
-	_, err := s.client.request(ctx, "PUT", fmt.Sprintf("/user_management/users/%s/connected_accounts/%s", url.PathEscape(userID), url.PathEscape(slug)), params, params, &result, opts)
-	if err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// PipesDeleteUserConnectedAccountParams contains the parameters for DeleteUserConnectedAccount.
-type PipesDeleteUserConnectedAccountParams struct {
-	// OrganizationID is an [Organization](https://workos.com/docs/reference/organization) identifier. Optional parameter if the connection is scoped to an organization.
-	OrganizationID *string `url:"organization_id,omitempty" json:"-"`
-	// SupportsMultipleConnections is set to `true` to use the plural connection contract. When omitted or `false`, only the compatibility connection is considered.
-	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
-	// ConnectedAccountID is a [connected account](https://workos.com/docs/reference/pipes/connected-account) identifier. Use this to select the connection to delete.
-	ConnectedAccountID *string `url:"connected_account_id,omitempty" json:"-"`
-}
-
-// DeleteUserConnectedAccount delete a connected account
-// Disconnects WorkOS's account for the user, including removing any stored access and refresh tokens. The user will need to reauthorize if they want to reconnect. Access is not revoked on the provider side, except for the WorkOS OAuth provider, whose underlying AuthKit grant is revoked.
-func (s *PipeService) DeleteUserConnectedAccount(ctx context.Context, userID string, slug string, params *PipesDeleteUserConnectedAccountParams, opts ...RequestOption) error {
-	_, err := s.client.request(ctx, "DELETE", fmt.Sprintf("/user_management/users/%s/connected_accounts/%s", url.PathEscape(userID), url.PathEscape(slug)), params, nil, nil, opts)
-	return err
-}
-
-// PipesListUserDataProvidersParams contains the parameters for ListUserDataProviders.
-type PipesListUserDataProvidersParams struct {
-	// OrganizationID is an [Organization](https://workos.com/docs/reference/organization) identifier. Optional parameter to filter connections for a specific organization.
-	OrganizationID *string `url:"organization_id,omitempty" json:"-"`
-	// SupportsMultipleConnections is set to `true` to use the plural connection contract. When omitted or `false`, only the compatibility connection is considered.
-	SupportsMultipleConnections *bool `url:"supports_multiple_connections,omitempty" json:"-"`
-}
-
-// ListUserDataProviders list providers for a user
-// Retrieves a list of available providers and the user's connection status for each. Returns all providers configured for your environment, along with the user's [connected account](https://workos.com/docs/reference/pipes/connected-account) information where applicable.
-func (s *PipeService) ListUserDataProviders(ctx context.Context, userID string, params *PipesListUserDataProvidersParams, opts ...RequestOption) (*DataIntegrationsListResponse, error) {
-	var result DataIntegrationsListResponse
-	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/user_management/users/%s/data_providers", url.PathEscape(userID)), params, nil, &result, opts)
 	if err != nil {
 		return nil, err
 	}
