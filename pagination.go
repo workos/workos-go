@@ -157,6 +157,8 @@ func withCursorAndDefaults(params any, cursor string, after *string, defaults ma
 		}
 	}
 	if after != nil && cursor != "" {
+		// The continuation cursor replaces the initial before cursor.
+		values.Del("before")
 		values.Set(cursor, *after)
 	}
 	return values

@@ -827,6 +827,13 @@ func (s *UserManagementService) CreateCORSOrigin(ctx context.Context, params *Us
 	return &result, nil
 }
 
+// DeleteCORSOrigin delete a CORS origin
+// Deletes a CORS origin from the API key's application.
+func (s *UserManagementService) DeleteCORSOrigin(ctx context.Context, id string, opts ...RequestOption) error {
+	_, err := s.client.request(ctx, "DELETE", fmt.Sprintf("/user_management/cors_origins/%s", url.PathEscape(id)), nil, nil, nil, opts)
+	return err
+}
+
 // GetEmailVerification get an email verification code
 // Get the details of an existing email verification code that can be used to send an email to a user for verification.
 func (s *UserManagementService) GetEmailVerification(ctx context.Context, id string, opts ...RequestOption) (*EmailVerification, error) {
@@ -987,6 +994,17 @@ func (s *UserManagementService) Create(ctx context.Context, params *UserManageme
 func (s *UserManagementService) GetByExternalID(ctx context.Context, externalID string, opts ...RequestOption) (*User, error) {
 	var result User
 	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/user_management/users/external_id/%s", url.PathEscape(externalID)), nil, nil, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// GetIdentity get a user by identity
+// Get the user that holds an identity, by the identity's provider and its ID in that provider, as returned by [Get user identities](https://workos.com/docs/reference/authkit/identity/list).
+func (s *UserManagementService) GetIdentity(ctx context.Context, provider string, idpID string, opts ...RequestOption) (*User, error) {
+	var result User
+	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/user_management/users/identities/%s/%s", url.PathEscape(provider), url.PathEscape(idpID)), nil, nil, &result, opts)
 	if err != nil {
 		return nil, err
 	}
