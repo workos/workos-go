@@ -51,6 +51,7 @@ const (
 	ErrorBodyCodeConnectionTypeOrOptionsRequired               ErrorBodyCode = "connection_type_or_options_required"
 	ErrorBodyCodeDailyQuotaExceeded                            ErrorBodyCode = "daily_quota_exceeded"
 	ErrorBodyCodeDefaultRedirectURIRequired                    ErrorBodyCode = "default_redirect_uri_required"
+	ErrorBodyCodeDeprecatedEvents                              ErrorBodyCode = "deprecated_events"
 	ErrorBodyCodeDirectorySyncDisabled                         ErrorBodyCode = "directory_sync_disabled"
 	ErrorBodyCodeDirectorySyncInProgress                       ErrorBodyCode = "directory_sync_in_progress"
 	ErrorBodyCodeDirectorySyncRateLimited                      ErrorBodyCode = "directory_sync_rate_limited"
