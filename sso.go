@@ -458,14 +458,18 @@ func (s *SSOService) GetProfileAndToken(ctx context.Context, params *SSOGetProfi
 		GrantType: "authorization_code",
 	}
 	body.ClientID = s.client.clientID
-	body.ClientSecret = s.client.apiKey
+	clientSecret, err := s.client.clientSecret("GetProfileAndToken")
+	if err != nil {
+		return nil, err
+	}
+	body.ClientSecret = clientSecret
 	body.Code = params.Code
 	body.CodeVerifier = params.CodeVerifier
 	body.SubjectToken = params.SubjectToken
 	body.SubjectTokenType = params.SubjectTokenType
 	body.OrganizationID = params.OrganizationID
 	var result SSOTokenResponse
-	_, err := s.client.request(ctx, "POST", "/sso/token", nil, body, &result, opts)
+	_, err = s.client.request(ctx, "POST", "/sso/token", nil, body, &result, opts)
 	if err != nil {
 		return nil, err
 	}
