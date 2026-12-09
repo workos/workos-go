@@ -174,3 +174,35 @@ func TestClient_WithTimeoutAllowsRetryInsideBudget(t *testing.T) {
 	require.Equal(t, "org_01", result.ID)
 	require.Equal(t, int32(2), attempt.Load())
 }
+
+func TestClient_WithTimeoutLimitsRetryToRemainingBudget(t *testing.T) {
+	var attempt atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if attempt.Add(1) == 1 {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+			w.Write([]byte(`{"code":"rate_limit_exceeded","message":"Too Many Requests"}`))
+			return
+		}
+		// The retry gets no response before the deadline.
+		select {
+		case <-r.Context().Done():
+		case <-time.After(10 * time.Second):
+		}
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL), workos.WithMaxRetries(1))
+	start := time.Now()
+	_, err := client.Organizations().Get(context.Background(), "org_01", workos.WithTimeout(1500*time.Millisecond))
+	elapsed := time.Since(start)
+
+	// The 1s wait fits in the 1.5s budget, so the client sends a retry. The
+	// retry gets only the time that remains, and the call stops at 1.5s. With
+	// a new 1.5s timeout for the retry, the call stops at 2.5s.
+	var netErr *workos.NetworkError
+	require.ErrorAs(t, err, &netErr)
+	require.Equal(t, int32(2), attempt.Load())
+	require.Less(t, elapsed, 2*time.Second)
+}
