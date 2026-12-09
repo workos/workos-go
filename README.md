@@ -41,6 +41,132 @@ func main() {
 }
 ```
 
+## Workload identity
+
+A workload that already has an identity on its platform, such as a GitHub Actions job, a Google Cloud service account or an AWS IAM role, can call the WorkOS API without a stored API key. The SDK exchanges the platform's identity token for a short-lived WorkOS access token and sends that instead.
+
+Build the credentials, then build the client from them:
+
+```go
+creds, err := workos.NewWorkloadIdentityCredentials(workos.WorkloadIdentityConfig{
+	ClientID:              "client_01...",
+	EnvironmentID:         "environment_01...", // optional
+	IdentityTokenProvider: provider,            // see below
+})
+if err != nil {
+	log.Fatal(err)
+}
+
+client := workos.NewClientWithCredentials(creds)
+```
+
+| Field                   | Required | Description                                                     |
+| ----------------------- | -------- | --------------------------------------------------------------- |
+| `ClientID`              | yes      | The M2M application's client ID                                 |
+| `IdentityTokenProvider` | yes      | Returns the workload's identity token                           |
+| `TokenURL`              | no       | Defaults to `https://signin.workos.com/oauth2/token`            |
+| `EnvironmentID`         | no       | A safety check on the environment; see below                    |
+| `Resource`              | no       | Defaults to `https://api.workos.com`                            |
+| `Scope`                 | no       | Left out of the exchange when empty                             |
+| `HTTPClient`            | no       | Sends the exchange request; redirects are never followed        |
+
+The credentials read no environment variable for these settings: every field is set in code. A required setting that is missing is an error from `NewWorkloadIdentityCredentials`. Nothing in the environment switches workload identity on, and a client built with credentials never falls back to an API key.
+
+`TokenURL` is optional. When it is empty, the exchange goes to the WorkOS token endpoint, `https://signin.workos.com/oauth2/token`. A `TokenURL` that you set must be an absolute `https` URL. The exchange sends the workload's identity token and receives the access token, so `NewWorkloadIdentityCredentials` returns an error for any other URL, including an `http` URL for `localhost` or a loopback address. A URL that carries a user name or a password is rejected too. No option or environment variable turns this off.
+
+`EnvironmentID` is optional. WorkOS binds a workload identity client to exactly one environment and takes the environment from that binding, so the `x-url-environment-id` header selects nothing. Setting the field is a safety check: the SDK then sends the header on every API request, and the API refuses a request whose header names a different environment with `403 environment_mismatch`. When the field is empty, the header is not sent.
+
+### Identity token providers
+
+A provider is a function that returns the workload's identity token. Each platform's provider is its own Go module, so the SDK takes on no new dependencies; install only the one you use.
+
+You set no audience. The credentials derive the audience of the identity token from `ClientID`, `urn:workos:client:<client_id>`, and call the provider with it. WorkOS derives the same audience and refuses a token that carries a different one.
+
+**GitHub Actions**
+
+```bash
+go get github.com/workos/workos-go/workloadidentity/githubactions
+```
+
+```go
+provider := githubactions.New()
+```
+
+The workflow or job must grant the token permission:
+
+```yaml
+permissions:
+  id-token: write
+```
+
+**Google Cloud**
+
+```bash
+go get github.com/workos/workos-go/workloadidentity/gcp
+```
+
+```go
+provider := gcp.New()
+```
+
+The token comes from the metadata server, for the default service account of the Compute Engine, GKE, Cloud Run or Cloud Functions workload.
+
+**AWS**
+
+```bash
+go get github.com/workos/workos-go/workloadidentity/aws
+```
+
+```go
+import workosaws "github.com/workos/workos-go/workloadidentity/aws"
+
+provider, err := workosaws.New(ctx, workosaws.Options{
+	Region: "us-east-1", // optional when the AWS SDK can resolve a region
+})
+```
+
+The token comes from STS `GetWebIdentityToken`, so the IAM identity needs the `sts:GetWebIdentityToken` permission. This is the only module that depends on the AWS SDK.
+
+Each call of the provider sends one STS request and returns within 10 seconds. That limit includes the time the AWS SDK takes to get or renew the AWS credentials that sign the request. The AWS SDK's own retries are turned off for the provider's STS client, whatever `AWS_MAX_ATTEMPTS` says, because the exchange already calls the provider again when it retries.
+
+**Anything else**
+
+```go
+// A file that another process writes, such as a sidecar or an earlier CI step that fetches a new token.
+provider := workos.TokenFileProvider("/run/workos/identity-token")
+
+// An environment variable.
+provider = workos.TokenEnvProvider("MY_IDENTITY_TOKEN")
+
+// Any function with this signature. The audience is `urn:workos:client:<client_id>`.
+provider = func(ctx context.Context, audience string) (string, error) {
+	return fetchIdentityToken(ctx, audience)
+}
+```
+
+`TokenFileProvider` and `TokenEnvProvider` only read a token, so they do not use the audience. The process that writes the file or sets the variable must request the token for the audience `urn:workos:client:<client_id>`.
+
+WorkOS accepts an identity token for one exchange only. The SDK exchanges again about every four minutes, and if the file or the environment variable still holds the same token then, that exchange fails with `invalid_grant`. Use `TokenFileProvider` and `TokenEnvProvider` for a source that something rewrites before each exchange, or for a job shorter than four minutes. The GitHub Actions, Google Cloud and AWS providers fetch a new token every time.
+
+### How it behaves
+
+- The access token is cached in memory on the credentials value and exchanged again shortly before it expires. Concurrent requests share one exchange. Reuse one credentials value, and one client, for the life of the process.
+- If the API answers 401, the client discards that token, exchanges again and repeats the request once.
+- The exchange is retried on network failures, 429 and 5xx, and the provider is called again for each attempt.
+- A failure to get a token is a `*workos.WorkloadIdentityError`. Its `Code` is the OAuth error code from the token endpoint (`invalid_grant`, `invalid_client`, ...) or one of `exchange_failed`, `invalid_response`, `provider_failed` and `invalid_configuration`; its `Hint` says what to check.
+
+```go
+_, err := client.Organizations().Get(ctx, "org_123")
+
+var wifErr *workos.WorkloadIdentityError
+if errors.As(err, &wifErr) {
+	log.Printf("workload identity failed (%s): %s", wifErr.Code, wifErr.Hint)
+}
+```
+
+> [!NOTE]
+> A client built with `NewClientWithCredentials` holds no API key. The calls that send the API key as a client secret still need a client built with `NewClient`: `UserManagement().AuthenticateWith...`, `SSO().GetProfileAndToken`, `AuthKitPKCECodeExchange`, `SSOPKCECodeExchange` and a session refresh.
+
 ## Services
 
 All API resources are accessed through service accessors on the `Client`:

@@ -132,7 +132,8 @@ type SSOPKCECodeExchangeParams struct {
 // SSOPKCECodeExchange exchanges an SSO authorization code with PKCE.
 //
 // A client with an API key sends it as the client secret, and a client
-// without one leaves the secret out.
+// without one leaves the secret out. A client built with
+// NewClientWithCredentials gets an error and sends nothing.
 func (c *Client) SSOPKCECodeExchange(ctx context.Context, params SSOPKCECodeExchangeParams, opts ...RequestOption) (*SSOTokenResponse, error) {
 	clientSecret, err := c.clientSecret("SSOPKCECodeExchange")
 	if err != nil {
