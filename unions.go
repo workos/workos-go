@@ -247,3 +247,535 @@ type APIKeyRevokedDataOwnerUnion = APIKeyOwnerUnion
 
 // APIKeyUpdatedDataOwnerUnion is an alias for APIKeyOwnerUnion.
 type APIKeyUpdatedDataOwnerUnion = APIKeyOwnerUnion
+
+// RadarDetectionRepeatSignUpDetailsUnion is a discriminated union: exactly one variant pointer is set,
+// and MatchedOn says which. Use the As* accessors to read a variant safely.
+type RadarDetectionRepeatSignUpDetailsUnion struct {
+	// MatchedOn identifies which variant this union holds.
+	MatchedOn RadarDetectionRepeatSignUpDetailsUnionMatchedOn `json:"matched_on"`
+	// Email is set when MatchedOn is RadarDetectionRepeatSignUpDetailsUnionMatchedOnEmail.
+	Email *RadarDetectionRepeatSignUpDetailsEmail `json:"-"`
+	// NormalizedEmail is set when MatchedOn is RadarDetectionRepeatSignUpDetailsUnionMatchedOnNormalizedEmail.
+	NormalizedEmail *NormalizedEmail `json:"-"`
+
+	// raw retains the payload of an unrecognized discriminator value, so that
+	// it survives an unmarshal/marshal round trip instead of being dropped.
+	raw json.RawMessage
+}
+
+// RadarDetectionRepeatSignUpDetailsUnionMatchedOn identifies the variant held by a RadarDetectionRepeatSignUpDetailsUnion.
+type RadarDetectionRepeatSignUpDetailsUnionMatchedOn string
+
+const (
+	// RadarDetectionRepeatSignUpDetailsUnionMatchedOnEmail selects the RadarDetectionRepeatSignUpDetailsEmail variant.
+	RadarDetectionRepeatSignUpDetailsUnionMatchedOnEmail RadarDetectionRepeatSignUpDetailsUnionMatchedOn = "email"
+	// RadarDetectionRepeatSignUpDetailsUnionMatchedOnNormalizedEmail selects the NormalizedEmail variant.
+	RadarDetectionRepeatSignUpDetailsUnionMatchedOnNormalizedEmail RadarDetectionRepeatSignUpDetailsUnionMatchedOn = "normalized_email"
+)
+
+// AsEmail returns the RadarDetectionRepeatSignUpDetailsEmail variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionRepeatSignUpDetailsUnion.
+func (u *RadarDetectionRepeatSignUpDetailsUnion) AsEmail() (*RadarDetectionRepeatSignUpDetailsEmail, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.Email, u.Email != nil
+}
+
+// AsNormalizedEmail returns the NormalizedEmail variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionRepeatSignUpDetailsUnion.
+func (u *RadarDetectionRepeatSignUpDetailsUnion) AsNormalizedEmail() (*NormalizedEmail, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.NormalizedEmail, u.NormalizedEmail != nil
+}
+
+// UnmarshalJSON decodes the payload into the variant selected by the
+// "matched_on" discriminator. An unrecognized value leaves every
+// variant nil; MatchedOn still reports what the wire said.
+func (u *RadarDetectionRepeatSignUpDetailsUnion) UnmarshalJSON(data []byte) error {
+	var discriminator struct {
+		Value RadarDetectionRepeatSignUpDetailsUnionMatchedOn `json:"matched_on"`
+	}
+	if err := json.Unmarshal(data, &discriminator); err != nil {
+		return err
+	}
+
+	*u = RadarDetectionRepeatSignUpDetailsUnion{MatchedOn: discriminator.Value}
+
+	switch discriminator.Value {
+	case RadarDetectionRepeatSignUpDetailsUnionMatchedOnEmail:
+		var v RadarDetectionRepeatSignUpDetailsEmail
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.Email = &v
+	case RadarDetectionRepeatSignUpDetailsUnionMatchedOnNormalizedEmail:
+		var v NormalizedEmail
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.NormalizedEmail = &v
+	default:
+		u.raw = append(json.RawMessage(nil), data...)
+	}
+
+	return nil
+}
+
+// MarshalJSON encodes the variant that is set, and writes the discriminator
+// value of that variant. MatchedOn selects the variant when more than one is set.
+func (u RadarDetectionRepeatSignUpDetailsUnion) MarshalJSON() ([]byte, error) {
+	switch u.MatchedOn {
+	case RadarDetectionRepeatSignUpDetailsUnionMatchedOnEmail:
+		if u.Email != nil {
+			return marshalUnionVariant(u.Email, "matched_on", string(RadarDetectionRepeatSignUpDetailsUnionMatchedOnEmail))
+		}
+	case RadarDetectionRepeatSignUpDetailsUnionMatchedOnNormalizedEmail:
+		if u.NormalizedEmail != nil {
+			return marshalUnionVariant(u.NormalizedEmail, "matched_on", string(RadarDetectionRepeatSignUpDetailsUnionMatchedOnNormalizedEmail))
+		}
+	}
+
+	// MatchedOn is empty or names a variant that is not set: encode the one that is.
+	if u.Email != nil {
+		return marshalUnionVariant(u.Email, "matched_on", string(RadarDetectionRepeatSignUpDetailsUnionMatchedOnEmail))
+	}
+	if u.NormalizedEmail != nil {
+		return marshalUnionVariant(u.NormalizedEmail, "matched_on", string(RadarDetectionRepeatSignUpDetailsUnionMatchedOnNormalizedEmail))
+	}
+
+	// No variant is set: replay the payload of an unrecognized discriminator.
+	if len(u.raw) > 0 {
+		return u.raw, nil
+	}
+	if u.MatchedOn == "" {
+		return []byte("null"), nil
+	}
+	return json.Marshal(map[string]string{"matched_on": string(u.MatchedOn)})
+}
+
+// RadarDetectionRestrictionDetailsUnion is a discriminated union: exactly one variant pointer is set,
+// and Type says which. Use the As* accessors to read a variant safely.
+type RadarDetectionRestrictionDetailsUnion struct {
+	// Type identifies which variant this union holds.
+	Type RadarDetectionRestrictionDetailsUnionType `json:"type"`
+	// List is set when Type is RadarDetectionRestrictionDetailsUnionTypeList.
+	List *RadarDetectionRestrictionDetailsList `json:"-"`
+	// BlockedTld is set when Type is RadarDetectionRestrictionDetailsUnionTypeBlockedTld.
+	BlockedTld *BlockedTld `json:"-"`
+	// SignUp is set when Type is RadarDetectionRestrictionDetailsUnionTypeSignUp.
+	SignUp *SignUp `json:"-"`
+	// SmsSignIn is set when Type is RadarDetectionRestrictionDetailsUnionTypeSmsSignIn.
+	SmsSignIn *SmsSignIn `json:"-"`
+
+	// raw retains the payload of an unrecognized discriminator value, so that
+	// it survives an unmarshal/marshal round trip instead of being dropped.
+	raw json.RawMessage
+}
+
+// RadarDetectionRestrictionDetailsUnionType identifies the variant held by a RadarDetectionRestrictionDetailsUnion.
+type RadarDetectionRestrictionDetailsUnionType string
+
+const (
+	// RadarDetectionRestrictionDetailsUnionTypeList selects the RadarDetectionRestrictionDetailsList variant.
+	RadarDetectionRestrictionDetailsUnionTypeList RadarDetectionRestrictionDetailsUnionType = "list"
+	// RadarDetectionRestrictionDetailsUnionTypeBlockedTld selects the BlockedTld variant.
+	RadarDetectionRestrictionDetailsUnionTypeBlockedTld RadarDetectionRestrictionDetailsUnionType = "blocked_tld"
+	// RadarDetectionRestrictionDetailsUnionTypeSignUp selects the SignUp variant.
+	RadarDetectionRestrictionDetailsUnionTypeSignUp RadarDetectionRestrictionDetailsUnionType = "sign_up"
+	// RadarDetectionRestrictionDetailsUnionTypeSmsSignIn selects the SmsSignIn variant.
+	RadarDetectionRestrictionDetailsUnionTypeSmsSignIn RadarDetectionRestrictionDetailsUnionType = "sms_sign_in"
+)
+
+// AsList returns the RadarDetectionRestrictionDetailsList variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionRestrictionDetailsUnion.
+func (u *RadarDetectionRestrictionDetailsUnion) AsList() (*RadarDetectionRestrictionDetailsList, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.List, u.List != nil
+}
+
+// AsBlockedTld returns the BlockedTld variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionRestrictionDetailsUnion.
+func (u *RadarDetectionRestrictionDetailsUnion) AsBlockedTld() (*BlockedTld, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.BlockedTld, u.BlockedTld != nil
+}
+
+// AsSignUp returns the SignUp variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionRestrictionDetailsUnion.
+func (u *RadarDetectionRestrictionDetailsUnion) AsSignUp() (*SignUp, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.SignUp, u.SignUp != nil
+}
+
+// AsSmsSignIn returns the SmsSignIn variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionRestrictionDetailsUnion.
+func (u *RadarDetectionRestrictionDetailsUnion) AsSmsSignIn() (*SmsSignIn, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.SmsSignIn, u.SmsSignIn != nil
+}
+
+// UnmarshalJSON decodes the payload into the variant selected by the
+// "type" discriminator. An unrecognized value leaves every
+// variant nil; Type still reports what the wire said.
+func (u *RadarDetectionRestrictionDetailsUnion) UnmarshalJSON(data []byte) error {
+	var discriminator struct {
+		Value RadarDetectionRestrictionDetailsUnionType `json:"type"`
+	}
+	if err := json.Unmarshal(data, &discriminator); err != nil {
+		return err
+	}
+
+	*u = RadarDetectionRestrictionDetailsUnion{Type: discriminator.Value}
+
+	switch discriminator.Value {
+	case RadarDetectionRestrictionDetailsUnionTypeList:
+		var v RadarDetectionRestrictionDetailsList
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.List = &v
+	case RadarDetectionRestrictionDetailsUnionTypeBlockedTld:
+		var v BlockedTld
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.BlockedTld = &v
+	case RadarDetectionRestrictionDetailsUnionTypeSignUp:
+		var v SignUp
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.SignUp = &v
+	case RadarDetectionRestrictionDetailsUnionTypeSmsSignIn:
+		var v SmsSignIn
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.SmsSignIn = &v
+	default:
+		u.raw = append(json.RawMessage(nil), data...)
+	}
+
+	return nil
+}
+
+// MarshalJSON encodes the variant that is set, and writes the discriminator
+// value of that variant. Type selects the variant when more than one is set.
+func (u RadarDetectionRestrictionDetailsUnion) MarshalJSON() ([]byte, error) {
+	switch u.Type {
+	case RadarDetectionRestrictionDetailsUnionTypeList:
+		if u.List != nil {
+			return marshalUnionVariant(u.List, "type", string(RadarDetectionRestrictionDetailsUnionTypeList))
+		}
+	case RadarDetectionRestrictionDetailsUnionTypeBlockedTld:
+		if u.BlockedTld != nil {
+			return marshalUnionVariant(u.BlockedTld, "type", string(RadarDetectionRestrictionDetailsUnionTypeBlockedTld))
+		}
+	case RadarDetectionRestrictionDetailsUnionTypeSignUp:
+		if u.SignUp != nil {
+			return marshalUnionVariant(u.SignUp, "type", string(RadarDetectionRestrictionDetailsUnionTypeSignUp))
+		}
+	case RadarDetectionRestrictionDetailsUnionTypeSmsSignIn:
+		if u.SmsSignIn != nil {
+			return marshalUnionVariant(u.SmsSignIn, "type", string(RadarDetectionRestrictionDetailsUnionTypeSmsSignIn))
+		}
+	}
+
+	// Type is empty or names a variant that is not set: encode the one that is.
+	if u.List != nil {
+		return marshalUnionVariant(u.List, "type", string(RadarDetectionRestrictionDetailsUnionTypeList))
+	}
+	if u.BlockedTld != nil {
+		return marshalUnionVariant(u.BlockedTld, "type", string(RadarDetectionRestrictionDetailsUnionTypeBlockedTld))
+	}
+	if u.SignUp != nil {
+		return marshalUnionVariant(u.SignUp, "type", string(RadarDetectionRestrictionDetailsUnionTypeSignUp))
+	}
+	if u.SmsSignIn != nil {
+		return marshalUnionVariant(u.SmsSignIn, "type", string(RadarDetectionRestrictionDetailsUnionTypeSmsSignIn))
+	}
+
+	// No variant is set: replay the payload of an unrecognized discriminator.
+	if len(u.raw) > 0 {
+		return u.raw, nil
+	}
+	if u.Type == "" {
+		return []byte("null"), nil
+	}
+	return json.Marshal(map[string]string{"type": string(u.Type)})
+}
+
+// RadarDetectionEvidenceUnion is a discriminated union: exactly one variant pointer is set,
+// and Control says which. Use the As* accessors to read a variant safely.
+type RadarDetectionEvidenceUnion struct {
+	// Control identifies which variant this union holds.
+	Control RadarDetectionEvidenceUnionControl `json:"control"`
+	// BotDetection is set when Control is RadarDetectionEvidenceUnionControlBotDetection.
+	BotDetection *BotDetection `json:"-"`
+	// BruteForceAttack is set when Control is RadarDetectionEvidenceUnionControlBruteForceAttack.
+	BruteForceAttack *BruteForceAttack `json:"-"`
+	// DomainProtections is set when Control is RadarDetectionEvidenceUnionControlDomainProtections.
+	DomainProtections *DomainProtections `json:"-"`
+	// ImpossibleTravel is set when Control is RadarDetectionEvidenceUnionControlImpossibleTravel.
+	ImpossibleTravel *ImpossibleTravel `json:"-"`
+	// RepeatSignUp is set when Control is RadarDetectionEvidenceUnionControlRepeatSignUp.
+	RepeatSignUp *RepeatSignUp `json:"-"`
+	// StaleAccount is set when Control is RadarDetectionEvidenceUnionControlStaleAccount.
+	StaleAccount *StaleAccount `json:"-"`
+	// UnrecognizedDevice is set when Control is RadarDetectionEvidenceUnionControlUnrecognizedDevice.
+	UnrecognizedDevice *UnrecognizedDevice `json:"-"`
+	// Restriction is set when Control is RadarDetectionEvidenceUnionControlRestriction.
+	Restriction *RadarDetectionEvidenceRestriction `json:"-"`
+
+	// raw retains the payload of an unrecognized discriminator value, so that
+	// it survives an unmarshal/marshal round trip instead of being dropped.
+	raw json.RawMessage
+}
+
+// RadarDetectionEvidenceUnionControl identifies the variant held by a RadarDetectionEvidenceUnion.
+type RadarDetectionEvidenceUnionControl string
+
+const (
+	// RadarDetectionEvidenceUnionControlBotDetection selects the BotDetection variant.
+	RadarDetectionEvidenceUnionControlBotDetection RadarDetectionEvidenceUnionControl = "bot_detection"
+	// RadarDetectionEvidenceUnionControlBruteForceAttack selects the BruteForceAttack variant.
+	RadarDetectionEvidenceUnionControlBruteForceAttack RadarDetectionEvidenceUnionControl = "brute_force_attack"
+	// RadarDetectionEvidenceUnionControlDomainProtections selects the DomainProtections variant.
+	RadarDetectionEvidenceUnionControlDomainProtections RadarDetectionEvidenceUnionControl = "domain_protections"
+	// RadarDetectionEvidenceUnionControlImpossibleTravel selects the ImpossibleTravel variant.
+	RadarDetectionEvidenceUnionControlImpossibleTravel RadarDetectionEvidenceUnionControl = "impossible_travel"
+	// RadarDetectionEvidenceUnionControlRepeatSignUp selects the RepeatSignUp variant.
+	RadarDetectionEvidenceUnionControlRepeatSignUp RadarDetectionEvidenceUnionControl = "repeat_sign_up"
+	// RadarDetectionEvidenceUnionControlStaleAccount selects the StaleAccount variant.
+	RadarDetectionEvidenceUnionControlStaleAccount RadarDetectionEvidenceUnionControl = "stale_account"
+	// RadarDetectionEvidenceUnionControlUnrecognizedDevice selects the UnrecognizedDevice variant.
+	RadarDetectionEvidenceUnionControlUnrecognizedDevice RadarDetectionEvidenceUnionControl = "unrecognized_device"
+	// RadarDetectionEvidenceUnionControlRestriction selects the RadarDetectionEvidenceRestriction variant.
+	RadarDetectionEvidenceUnionControlRestriction RadarDetectionEvidenceUnionControl = "restriction"
+)
+
+// AsBotDetection returns the BotDetection variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionEvidenceUnion.
+func (u *RadarDetectionEvidenceUnion) AsBotDetection() (*BotDetection, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.BotDetection, u.BotDetection != nil
+}
+
+// AsBruteForceAttack returns the BruteForceAttack variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionEvidenceUnion.
+func (u *RadarDetectionEvidenceUnion) AsBruteForceAttack() (*BruteForceAttack, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.BruteForceAttack, u.BruteForceAttack != nil
+}
+
+// AsDomainProtections returns the DomainProtections variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionEvidenceUnion.
+func (u *RadarDetectionEvidenceUnion) AsDomainProtections() (*DomainProtections, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.DomainProtections, u.DomainProtections != nil
+}
+
+// AsImpossibleTravel returns the ImpossibleTravel variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionEvidenceUnion.
+func (u *RadarDetectionEvidenceUnion) AsImpossibleTravel() (*ImpossibleTravel, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.ImpossibleTravel, u.ImpossibleTravel != nil
+}
+
+// AsRepeatSignUp returns the RepeatSignUp variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionEvidenceUnion.
+func (u *RadarDetectionEvidenceUnion) AsRepeatSignUp() (*RepeatSignUp, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.RepeatSignUp, u.RepeatSignUp != nil
+}
+
+// AsStaleAccount returns the StaleAccount variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionEvidenceUnion.
+func (u *RadarDetectionEvidenceUnion) AsStaleAccount() (*StaleAccount, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.StaleAccount, u.StaleAccount != nil
+}
+
+// AsUnrecognizedDevice returns the UnrecognizedDevice variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionEvidenceUnion.
+func (u *RadarDetectionEvidenceUnion) AsUnrecognizedDevice() (*UnrecognizedDevice, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.UnrecognizedDevice, u.UnrecognizedDevice != nil
+}
+
+// AsRestriction returns the RadarDetectionEvidenceRestriction variant and reports whether it is set.
+// It is safe to call on a nil RadarDetectionEvidenceUnion.
+func (u *RadarDetectionEvidenceUnion) AsRestriction() (*RadarDetectionEvidenceRestriction, bool) {
+	if u == nil {
+		return nil, false
+	}
+	return u.Restriction, u.Restriction != nil
+}
+
+// UnmarshalJSON decodes the payload into the variant selected by the
+// "control" discriminator. An unrecognized value leaves every
+// variant nil; Control still reports what the wire said.
+func (u *RadarDetectionEvidenceUnion) UnmarshalJSON(data []byte) error {
+	var discriminator struct {
+		Value RadarDetectionEvidenceUnionControl `json:"control"`
+	}
+	if err := json.Unmarshal(data, &discriminator); err != nil {
+		return err
+	}
+
+	*u = RadarDetectionEvidenceUnion{Control: discriminator.Value}
+
+	switch discriminator.Value {
+	case RadarDetectionEvidenceUnionControlBotDetection:
+		var v BotDetection
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.BotDetection = &v
+	case RadarDetectionEvidenceUnionControlBruteForceAttack:
+		var v BruteForceAttack
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.BruteForceAttack = &v
+	case RadarDetectionEvidenceUnionControlDomainProtections:
+		var v DomainProtections
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.DomainProtections = &v
+	case RadarDetectionEvidenceUnionControlImpossibleTravel:
+		var v ImpossibleTravel
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.ImpossibleTravel = &v
+	case RadarDetectionEvidenceUnionControlRepeatSignUp:
+		var v RepeatSignUp
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.RepeatSignUp = &v
+	case RadarDetectionEvidenceUnionControlStaleAccount:
+		var v StaleAccount
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.StaleAccount = &v
+	case RadarDetectionEvidenceUnionControlUnrecognizedDevice:
+		var v UnrecognizedDevice
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.UnrecognizedDevice = &v
+	case RadarDetectionEvidenceUnionControlRestriction:
+		var v RadarDetectionEvidenceRestriction
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		u.Restriction = &v
+	default:
+		u.raw = append(json.RawMessage(nil), data...)
+	}
+
+	return nil
+}
+
+// MarshalJSON encodes the variant that is set, and writes the discriminator
+// value of that variant. Control selects the variant when more than one is set.
+func (u RadarDetectionEvidenceUnion) MarshalJSON() ([]byte, error) {
+	switch u.Control {
+	case RadarDetectionEvidenceUnionControlBotDetection:
+		if u.BotDetection != nil {
+			return marshalUnionVariant(u.BotDetection, "control", string(RadarDetectionEvidenceUnionControlBotDetection))
+		}
+	case RadarDetectionEvidenceUnionControlBruteForceAttack:
+		if u.BruteForceAttack != nil {
+			return marshalUnionVariant(u.BruteForceAttack, "control", string(RadarDetectionEvidenceUnionControlBruteForceAttack))
+		}
+	case RadarDetectionEvidenceUnionControlDomainProtections:
+		if u.DomainProtections != nil {
+			return marshalUnionVariant(u.DomainProtections, "control", string(RadarDetectionEvidenceUnionControlDomainProtections))
+		}
+	case RadarDetectionEvidenceUnionControlImpossibleTravel:
+		if u.ImpossibleTravel != nil {
+			return marshalUnionVariant(u.ImpossibleTravel, "control", string(RadarDetectionEvidenceUnionControlImpossibleTravel))
+		}
+	case RadarDetectionEvidenceUnionControlRepeatSignUp:
+		if u.RepeatSignUp != nil {
+			return marshalUnionVariant(u.RepeatSignUp, "control", string(RadarDetectionEvidenceUnionControlRepeatSignUp))
+		}
+	case RadarDetectionEvidenceUnionControlStaleAccount:
+		if u.StaleAccount != nil {
+			return marshalUnionVariant(u.StaleAccount, "control", string(RadarDetectionEvidenceUnionControlStaleAccount))
+		}
+	case RadarDetectionEvidenceUnionControlUnrecognizedDevice:
+		if u.UnrecognizedDevice != nil {
+			return marshalUnionVariant(u.UnrecognizedDevice, "control", string(RadarDetectionEvidenceUnionControlUnrecognizedDevice))
+		}
+	case RadarDetectionEvidenceUnionControlRestriction:
+		if u.Restriction != nil {
+			return marshalUnionVariant(u.Restriction, "control", string(RadarDetectionEvidenceUnionControlRestriction))
+		}
+	}
+
+	// Control is empty or names a variant that is not set: encode the one that is.
+	if u.BotDetection != nil {
+		return marshalUnionVariant(u.BotDetection, "control", string(RadarDetectionEvidenceUnionControlBotDetection))
+	}
+	if u.BruteForceAttack != nil {
+		return marshalUnionVariant(u.BruteForceAttack, "control", string(RadarDetectionEvidenceUnionControlBruteForceAttack))
+	}
+	if u.DomainProtections != nil {
+		return marshalUnionVariant(u.DomainProtections, "control", string(RadarDetectionEvidenceUnionControlDomainProtections))
+	}
+	if u.ImpossibleTravel != nil {
+		return marshalUnionVariant(u.ImpossibleTravel, "control", string(RadarDetectionEvidenceUnionControlImpossibleTravel))
+	}
+	if u.RepeatSignUp != nil {
+		return marshalUnionVariant(u.RepeatSignUp, "control", string(RadarDetectionEvidenceUnionControlRepeatSignUp))
+	}
+	if u.StaleAccount != nil {
+		return marshalUnionVariant(u.StaleAccount, "control", string(RadarDetectionEvidenceUnionControlStaleAccount))
+	}
+	if u.UnrecognizedDevice != nil {
+		return marshalUnionVariant(u.UnrecognizedDevice, "control", string(RadarDetectionEvidenceUnionControlUnrecognizedDevice))
+	}
+	if u.Restriction != nil {
+		return marshalUnionVariant(u.Restriction, "control", string(RadarDetectionEvidenceUnionControlRestriction))
+	}
+
+	// No variant is set: replay the payload of an unrecognized discriminator.
+	if len(u.raw) > 0 {
+		return u.raw, nil
+	}
+	if u.Control == "" {
+		return []byte("null"), nil
+	}
+	return json.Marshal(map[string]string{"control": string(u.Control)})
+}

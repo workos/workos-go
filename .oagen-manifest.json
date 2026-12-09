@@ -350,6 +350,7 @@
     "testdata/default_redirect_uri_required_error_body.json",
     "testdata/delete_object_response.json",
     "testdata/delete_vault_key_response.json",
+    "testdata/deprecated_events_error_body.json",
     "testdata/device_authorization_response.json",
     "testdata/device_code_session_authenticate_request.json",
     "testdata/directory.json",

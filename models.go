@@ -1351,6 +1351,14 @@ type InvalidURLErrorBody struct {
 	Message string `json:"message"`
 }
 
+// DeprecatedEventsErrorBody represents a deprecated events error body.
+type DeprecatedEventsErrorBody struct {
+	// Code is the error code identifying the type of error.
+	Code string `json:"code"`
+	// Message is a human-readable description of the error.
+	Message string `json:"message"`
+}
+
 // Actor the user or API key that performed an action.
 type Actor struct {
 	// ID is unique identifier of the actor.
@@ -8173,10 +8181,6 @@ type RadarDetectionImpossibleTravelDetails struct {
 	SpeedKmPerS float64 `json:"speed_km_per_s"`
 }
 
-// RadarDetectionRepeatSignUpDetails represents a radar detection repeat sign up details.
-type RadarDetectionRepeatSignUpDetails struct {
-}
-
 // RadarDetectionRepeatSignUpDetailsEmail represents a radar detection repeat sign up details email.
 type RadarDetectionRepeatSignUpDetailsEmail struct {
 	MatchedOn string `json:"matched_on"`
@@ -8203,10 +8207,6 @@ type RadarDetectionStaleAccountDetails struct {
 type RadarDetectionUnrecognizedDeviceDetails struct {
 	// PreviousDevice is the device the user last signed in from.
 	PreviousDevice *RadarDetectionPreviousAttempt `json:"previous_device"`
-}
-
-// RadarDetectionRestrictionDetails represents a radar detection restriction details.
-type RadarDetectionRestrictionDetails struct {
 }
 
 // RadarDetectionRestrictionDetailsList represents a radar detection restriction details list.
@@ -8241,14 +8241,6 @@ type SmsSignIn struct {
 	LineType *string `json:"line_type,omitempty"`
 	// MaskedPhoneNumber is the phone number, masked to its last four digits.
 	MaskedPhoneNumber *string `json:"masked_phone_number,omitempty"`
-}
-
-// RadarDetectionEvidence represents a radar detection evidence.
-type RadarDetectionEvidence struct {
-	// Summary is a human-readable explanation of why Radar fired.
-	Summary string `json:"summary"`
-	// AllowedBy is the allowlist that overrode the verdict. Only present when an allowlist allowed the attempt.
-	AllowedBy *RadarDetectionAllowedBy `json:"allowed_by,omitempty"`
 }
 
 // BotDetection represents a bot detection.
@@ -8308,7 +8300,7 @@ type RepeatSignUp struct {
 	// Control is the control the evidence is for. Always the same as the detection's `control`.
 	Control string `json:"control"`
 	// Details is facts specific to the control. See the [Radar detection object](https://workos.com/docs/reference/radar/detections#evidence-details) for the fields each control reports.
-	Details *RadarDetectionRepeatSignUpDetails `json:"details"`
+	Details *RadarDetectionRepeatSignUpDetailsUnion `json:"details"`
 }
 
 // StaleAccount represents a stale account.
@@ -8344,7 +8336,7 @@ type RadarDetectionEvidenceRestriction struct {
 	// Control is the control the evidence is for. Always the same as the detection's `control`.
 	Control string `json:"control"`
 	// Details is facts specific to the control. See the [Radar detection object](https://workos.com/docs/reference/radar/detections#evidence-details) for the fields each control reports.
-	Details *RadarDetectionRestrictionDetails `json:"details"`
+	Details *RadarDetectionRestrictionDetailsUnion `json:"details"`
 }
 
 // RadarDetection represents a radar detection.
@@ -8362,7 +8354,7 @@ type RadarDetection struct {
 	// ChallengeType is the challenge Radar issued, if the verdict is `challenge`.
 	ChallengeType *RadarDetectionChallengeType `json:"challenge_type"`
 	// Evidence is why Radar fired. `null` for detections recorded before evidence was captured.
-	Evidence *RadarDetectionEvidence `json:"evidence"`
+	Evidence *RadarDetectionEvidenceUnion `json:"evidence"`
 	// IPAddress is the IP address of the attempt.
 	IPAddress string `json:"ip_address"`
 	// Location is where the IP address is located.

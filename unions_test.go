@@ -177,3 +177,639 @@ func TestAgentRegistrationCredentialIssuedDataDetailUnion(t *testing.T) {
 		require.Nil(t, variant1)
 	})
 }
+
+func TestRadarDetectionRepeatSignUpDetailsUnion(t *testing.T) {
+	t.Run("decodes email", func(t *testing.T) {
+		var u workos.RadarDetectionRepeatSignUpDetailsUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"matched_on\":\"email\"}"), &u))
+		require.Equal(t, workos.RadarDetectionRepeatSignUpDetailsUnionMatchedOnEmail, u.MatchedOn)
+		variant, ok := u.AsEmail()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsNormalizedEmail()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionRepeatSignUpDetailsUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.MatchedOn, decoded.MatchedOn)
+		_, ok = decoded.AsEmail()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes email without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionRepeatSignUpDetailsUnion{Email: &workos.RadarDetectionRepeatSignUpDetailsEmail{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionRepeatSignUpDetailsUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionRepeatSignUpDetailsUnionMatchedOnEmail, decoded.MatchedOn)
+		_, ok := decoded.AsEmail()
+		require.True(t, ok)
+	})
+
+	t.Run("decodes normalized_email", func(t *testing.T) {
+		var u workos.RadarDetectionRepeatSignUpDetailsUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"matched_on\":\"normalized_email\"}"), &u))
+		require.Equal(t, workos.RadarDetectionRepeatSignUpDetailsUnionMatchedOnNormalizedEmail, u.MatchedOn)
+		variant, ok := u.AsNormalizedEmail()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsEmail()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionRepeatSignUpDetailsUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.MatchedOn, decoded.MatchedOn)
+		_, ok = decoded.AsNormalizedEmail()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes normalized_email without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionRepeatSignUpDetailsUnion{NormalizedEmail: &workos.NormalizedEmail{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionRepeatSignUpDetailsUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionRepeatSignUpDetailsUnionMatchedOnNormalizedEmail, decoded.MatchedOn)
+		_, ok := decoded.AsNormalizedEmail()
+		require.True(t, ok)
+	})
+
+	t.Run("keeps the payload of an unrecognized discriminator", func(t *testing.T) {
+		payload := "{\"matched_on\":\"unknown_variant\",\"extra\":true}"
+		var u workos.RadarDetectionRepeatSignUpDetailsUnion
+		require.NoError(t, json.Unmarshal([]byte(payload), &u))
+		_, ok := u.AsEmail()
+		require.False(t, ok)
+		_, ok = u.AsNormalizedEmail()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		require.JSONEq(t, payload, string(encoded))
+	})
+
+	t.Run("reads a nil union", func(t *testing.T) {
+		var u *workos.RadarDetectionRepeatSignUpDetailsUnion
+		variant0, ok0 := u.AsEmail()
+		require.False(t, ok0)
+		require.Nil(t, variant0)
+		variant1, ok1 := u.AsNormalizedEmail()
+		require.False(t, ok1)
+		require.Nil(t, variant1)
+	})
+}
+
+func TestRadarDetectionRestrictionDetailsUnion(t *testing.T) {
+	t.Run("decodes list", func(t *testing.T) {
+		var u workos.RadarDetectionRestrictionDetailsUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"type\":\"list\"}"), &u))
+		require.Equal(t, workos.RadarDetectionRestrictionDetailsUnionTypeList, u.Type)
+		variant, ok := u.AsList()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsBlockedTld()
+		require.False(t, ok)
+		_, ok = u.AsSignUp()
+		require.False(t, ok)
+		_, ok = u.AsSmsSignIn()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionRestrictionDetailsUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.Type, decoded.Type)
+		_, ok = decoded.AsList()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes list without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionRestrictionDetailsUnion{List: &workos.RadarDetectionRestrictionDetailsList{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionRestrictionDetailsUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionRestrictionDetailsUnionTypeList, decoded.Type)
+		_, ok := decoded.AsList()
+		require.True(t, ok)
+	})
+
+	t.Run("decodes blocked_tld", func(t *testing.T) {
+		var u workos.RadarDetectionRestrictionDetailsUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"type\":\"blocked_tld\"}"), &u))
+		require.Equal(t, workos.RadarDetectionRestrictionDetailsUnionTypeBlockedTld, u.Type)
+		variant, ok := u.AsBlockedTld()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsList()
+		require.False(t, ok)
+		_, ok = u.AsSignUp()
+		require.False(t, ok)
+		_, ok = u.AsSmsSignIn()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionRestrictionDetailsUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.Type, decoded.Type)
+		_, ok = decoded.AsBlockedTld()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes blocked_tld without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionRestrictionDetailsUnion{BlockedTld: &workos.BlockedTld{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionRestrictionDetailsUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionRestrictionDetailsUnionTypeBlockedTld, decoded.Type)
+		_, ok := decoded.AsBlockedTld()
+		require.True(t, ok)
+	})
+
+	t.Run("decodes sign_up", func(t *testing.T) {
+		var u workos.RadarDetectionRestrictionDetailsUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"type\":\"sign_up\"}"), &u))
+		require.Equal(t, workos.RadarDetectionRestrictionDetailsUnionTypeSignUp, u.Type)
+		variant, ok := u.AsSignUp()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsList()
+		require.False(t, ok)
+		_, ok = u.AsBlockedTld()
+		require.False(t, ok)
+		_, ok = u.AsSmsSignIn()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionRestrictionDetailsUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.Type, decoded.Type)
+		_, ok = decoded.AsSignUp()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes sign_up without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionRestrictionDetailsUnion{SignUp: &workos.SignUp{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionRestrictionDetailsUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionRestrictionDetailsUnionTypeSignUp, decoded.Type)
+		_, ok := decoded.AsSignUp()
+		require.True(t, ok)
+	})
+
+	t.Run("decodes sms_sign_in", func(t *testing.T) {
+		var u workos.RadarDetectionRestrictionDetailsUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"type\":\"sms_sign_in\"}"), &u))
+		require.Equal(t, workos.RadarDetectionRestrictionDetailsUnionTypeSmsSignIn, u.Type)
+		variant, ok := u.AsSmsSignIn()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsList()
+		require.False(t, ok)
+		_, ok = u.AsBlockedTld()
+		require.False(t, ok)
+		_, ok = u.AsSignUp()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionRestrictionDetailsUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.Type, decoded.Type)
+		_, ok = decoded.AsSmsSignIn()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes sms_sign_in without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionRestrictionDetailsUnion{SmsSignIn: &workos.SmsSignIn{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionRestrictionDetailsUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionRestrictionDetailsUnionTypeSmsSignIn, decoded.Type)
+		_, ok := decoded.AsSmsSignIn()
+		require.True(t, ok)
+	})
+
+	t.Run("keeps the payload of an unrecognized discriminator", func(t *testing.T) {
+		payload := "{\"type\":\"unknown_variant\",\"extra\":true}"
+		var u workos.RadarDetectionRestrictionDetailsUnion
+		require.NoError(t, json.Unmarshal([]byte(payload), &u))
+		_, ok := u.AsList()
+		require.False(t, ok)
+		_, ok = u.AsBlockedTld()
+		require.False(t, ok)
+		_, ok = u.AsSignUp()
+		require.False(t, ok)
+		_, ok = u.AsSmsSignIn()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		require.JSONEq(t, payload, string(encoded))
+	})
+
+	t.Run("reads a nil union", func(t *testing.T) {
+		var u *workos.RadarDetectionRestrictionDetailsUnion
+		variant0, ok0 := u.AsList()
+		require.False(t, ok0)
+		require.Nil(t, variant0)
+		variant1, ok1 := u.AsBlockedTld()
+		require.False(t, ok1)
+		require.Nil(t, variant1)
+		variant2, ok2 := u.AsSignUp()
+		require.False(t, ok2)
+		require.Nil(t, variant2)
+		variant3, ok3 := u.AsSmsSignIn()
+		require.False(t, ok3)
+		require.Nil(t, variant3)
+	})
+}
+
+func TestRadarDetectionEvidenceUnion(t *testing.T) {
+	t.Run("decodes bot_detection", func(t *testing.T) {
+		var u workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"control\":\"bot_detection\"}"), &u))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlBotDetection, u.Control)
+		variant, ok := u.AsBotDetection()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsBruteForceAttack()
+		require.False(t, ok)
+		_, ok = u.AsDomainProtections()
+		require.False(t, ok)
+		_, ok = u.AsImpossibleTravel()
+		require.False(t, ok)
+		_, ok = u.AsRepeatSignUp()
+		require.False(t, ok)
+		_, ok = u.AsStaleAccount()
+		require.False(t, ok)
+		_, ok = u.AsUnrecognizedDevice()
+		require.False(t, ok)
+		_, ok = u.AsRestriction()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.Control, decoded.Control)
+		_, ok = decoded.AsBotDetection()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes bot_detection without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionEvidenceUnion{BotDetection: &workos.BotDetection{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlBotDetection, decoded.Control)
+		_, ok := decoded.AsBotDetection()
+		require.True(t, ok)
+	})
+
+	t.Run("decodes brute_force_attack", func(t *testing.T) {
+		var u workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"control\":\"brute_force_attack\"}"), &u))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlBruteForceAttack, u.Control)
+		variant, ok := u.AsBruteForceAttack()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsBotDetection()
+		require.False(t, ok)
+		_, ok = u.AsDomainProtections()
+		require.False(t, ok)
+		_, ok = u.AsImpossibleTravel()
+		require.False(t, ok)
+		_, ok = u.AsRepeatSignUp()
+		require.False(t, ok)
+		_, ok = u.AsStaleAccount()
+		require.False(t, ok)
+		_, ok = u.AsUnrecognizedDevice()
+		require.False(t, ok)
+		_, ok = u.AsRestriction()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.Control, decoded.Control)
+		_, ok = decoded.AsBruteForceAttack()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes brute_force_attack without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionEvidenceUnion{BruteForceAttack: &workos.BruteForceAttack{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlBruteForceAttack, decoded.Control)
+		_, ok := decoded.AsBruteForceAttack()
+		require.True(t, ok)
+	})
+
+	t.Run("decodes domain_protections", func(t *testing.T) {
+		var u workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"control\":\"domain_protections\"}"), &u))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlDomainProtections, u.Control)
+		variant, ok := u.AsDomainProtections()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsBotDetection()
+		require.False(t, ok)
+		_, ok = u.AsBruteForceAttack()
+		require.False(t, ok)
+		_, ok = u.AsImpossibleTravel()
+		require.False(t, ok)
+		_, ok = u.AsRepeatSignUp()
+		require.False(t, ok)
+		_, ok = u.AsStaleAccount()
+		require.False(t, ok)
+		_, ok = u.AsUnrecognizedDevice()
+		require.False(t, ok)
+		_, ok = u.AsRestriction()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.Control, decoded.Control)
+		_, ok = decoded.AsDomainProtections()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes domain_protections without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionEvidenceUnion{DomainProtections: &workos.DomainProtections{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlDomainProtections, decoded.Control)
+		_, ok := decoded.AsDomainProtections()
+		require.True(t, ok)
+	})
+
+	t.Run("decodes impossible_travel", func(t *testing.T) {
+		var u workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"control\":\"impossible_travel\"}"), &u))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlImpossibleTravel, u.Control)
+		variant, ok := u.AsImpossibleTravel()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsBotDetection()
+		require.False(t, ok)
+		_, ok = u.AsBruteForceAttack()
+		require.False(t, ok)
+		_, ok = u.AsDomainProtections()
+		require.False(t, ok)
+		_, ok = u.AsRepeatSignUp()
+		require.False(t, ok)
+		_, ok = u.AsStaleAccount()
+		require.False(t, ok)
+		_, ok = u.AsUnrecognizedDevice()
+		require.False(t, ok)
+		_, ok = u.AsRestriction()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.Control, decoded.Control)
+		_, ok = decoded.AsImpossibleTravel()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes impossible_travel without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionEvidenceUnion{ImpossibleTravel: &workos.ImpossibleTravel{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlImpossibleTravel, decoded.Control)
+		_, ok := decoded.AsImpossibleTravel()
+		require.True(t, ok)
+	})
+
+	t.Run("decodes repeat_sign_up", func(t *testing.T) {
+		var u workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"control\":\"repeat_sign_up\"}"), &u))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlRepeatSignUp, u.Control)
+		variant, ok := u.AsRepeatSignUp()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsBotDetection()
+		require.False(t, ok)
+		_, ok = u.AsBruteForceAttack()
+		require.False(t, ok)
+		_, ok = u.AsDomainProtections()
+		require.False(t, ok)
+		_, ok = u.AsImpossibleTravel()
+		require.False(t, ok)
+		_, ok = u.AsStaleAccount()
+		require.False(t, ok)
+		_, ok = u.AsUnrecognizedDevice()
+		require.False(t, ok)
+		_, ok = u.AsRestriction()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.Control, decoded.Control)
+		_, ok = decoded.AsRepeatSignUp()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes repeat_sign_up without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionEvidenceUnion{RepeatSignUp: &workos.RepeatSignUp{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlRepeatSignUp, decoded.Control)
+		_, ok := decoded.AsRepeatSignUp()
+		require.True(t, ok)
+	})
+
+	t.Run("decodes stale_account", func(t *testing.T) {
+		var u workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"control\":\"stale_account\"}"), &u))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlStaleAccount, u.Control)
+		variant, ok := u.AsStaleAccount()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsBotDetection()
+		require.False(t, ok)
+		_, ok = u.AsBruteForceAttack()
+		require.False(t, ok)
+		_, ok = u.AsDomainProtections()
+		require.False(t, ok)
+		_, ok = u.AsImpossibleTravel()
+		require.False(t, ok)
+		_, ok = u.AsRepeatSignUp()
+		require.False(t, ok)
+		_, ok = u.AsUnrecognizedDevice()
+		require.False(t, ok)
+		_, ok = u.AsRestriction()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.Control, decoded.Control)
+		_, ok = decoded.AsStaleAccount()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes stale_account without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionEvidenceUnion{StaleAccount: &workos.StaleAccount{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlStaleAccount, decoded.Control)
+		_, ok := decoded.AsStaleAccount()
+		require.True(t, ok)
+	})
+
+	t.Run("decodes unrecognized_device", func(t *testing.T) {
+		var u workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"control\":\"unrecognized_device\"}"), &u))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlUnrecognizedDevice, u.Control)
+		variant, ok := u.AsUnrecognizedDevice()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsBotDetection()
+		require.False(t, ok)
+		_, ok = u.AsBruteForceAttack()
+		require.False(t, ok)
+		_, ok = u.AsDomainProtections()
+		require.False(t, ok)
+		_, ok = u.AsImpossibleTravel()
+		require.False(t, ok)
+		_, ok = u.AsRepeatSignUp()
+		require.False(t, ok)
+		_, ok = u.AsStaleAccount()
+		require.False(t, ok)
+		_, ok = u.AsRestriction()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.Control, decoded.Control)
+		_, ok = decoded.AsUnrecognizedDevice()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes unrecognized_device without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionEvidenceUnion{UnrecognizedDevice: &workos.UnrecognizedDevice{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlUnrecognizedDevice, decoded.Control)
+		_, ok := decoded.AsUnrecognizedDevice()
+		require.True(t, ok)
+	})
+
+	t.Run("decodes restriction", func(t *testing.T) {
+		var u workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal([]byte("{\"control\":\"restriction\"}"), &u))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlRestriction, u.Control)
+		variant, ok := u.AsRestriction()
+		require.True(t, ok)
+		require.NotNil(t, variant)
+		_, ok = u.AsBotDetection()
+		require.False(t, ok)
+		_, ok = u.AsBruteForceAttack()
+		require.False(t, ok)
+		_, ok = u.AsDomainProtections()
+		require.False(t, ok)
+		_, ok = u.AsImpossibleTravel()
+		require.False(t, ok)
+		_, ok = u.AsRepeatSignUp()
+		require.False(t, ok)
+		_, ok = u.AsStaleAccount()
+		require.False(t, ok)
+		_, ok = u.AsUnrecognizedDevice()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, u.Control, decoded.Control)
+		_, ok = decoded.AsRestriction()
+		require.True(t, ok)
+	})
+
+	t.Run("encodes restriction without the discriminator", func(t *testing.T) {
+		encoded, err := json.Marshal(workos.RadarDetectionEvidenceUnion{Restriction: &workos.RadarDetectionEvidenceRestriction{}})
+		require.NoError(t, err)
+		var decoded workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal(encoded, &decoded))
+		require.Equal(t, workos.RadarDetectionEvidenceUnionControlRestriction, decoded.Control)
+		_, ok := decoded.AsRestriction()
+		require.True(t, ok)
+	})
+
+	t.Run("keeps the payload of an unrecognized discriminator", func(t *testing.T) {
+		payload := "{\"control\":\"unknown_variant\",\"extra\":true}"
+		var u workos.RadarDetectionEvidenceUnion
+		require.NoError(t, json.Unmarshal([]byte(payload), &u))
+		_, ok := u.AsBotDetection()
+		require.False(t, ok)
+		_, ok = u.AsBruteForceAttack()
+		require.False(t, ok)
+		_, ok = u.AsDomainProtections()
+		require.False(t, ok)
+		_, ok = u.AsImpossibleTravel()
+		require.False(t, ok)
+		_, ok = u.AsRepeatSignUp()
+		require.False(t, ok)
+		_, ok = u.AsStaleAccount()
+		require.False(t, ok)
+		_, ok = u.AsUnrecognizedDevice()
+		require.False(t, ok)
+		_, ok = u.AsRestriction()
+		require.False(t, ok)
+
+		encoded, err := json.Marshal(u)
+		require.NoError(t, err)
+		require.JSONEq(t, payload, string(encoded))
+	})
+
+	t.Run("reads a nil union", func(t *testing.T) {
+		var u *workos.RadarDetectionEvidenceUnion
+		variant0, ok0 := u.AsBotDetection()
+		require.False(t, ok0)
+		require.Nil(t, variant0)
+		variant1, ok1 := u.AsBruteForceAttack()
+		require.False(t, ok1)
+		require.Nil(t, variant1)
+		variant2, ok2 := u.AsDomainProtections()
+		require.False(t, ok2)
+		require.Nil(t, variant2)
+		variant3, ok3 := u.AsImpossibleTravel()
+		require.False(t, ok3)
+		require.Nil(t, variant3)
+		variant4, ok4 := u.AsRepeatSignUp()
+		require.False(t, ok4)
+		require.Nil(t, variant4)
+		variant5, ok5 := u.AsStaleAccount()
+		require.False(t, ok5)
+		require.Nil(t, variant5)
+		variant6, ok6 := u.AsUnrecognizedDevice()
+		require.False(t, ok6)
+		require.Nil(t, variant6)
+		variant7, ok7 := u.AsRestriction()
+		require.False(t, ok7)
+		require.Nil(t, variant7)
+	})
+}
