@@ -21,7 +21,7 @@ type ConnectCompleteOAuth2Params struct {
 	// User is the user to create or update in AuthKit.
 	User *UserObject `json:"user" url:"-"`
 	// UserConsentOptions is array of [User Consent Options](https://workos.com/docs/reference/workos-connect/standalone/user-consent-options) to store with the session.
-	UserConsentOptions []*UserConsentOption `json:"user_consent_options,omitempty" url:"-"`
+	UserConsentOptions []*UserConsentOption `json:"user_consent_options,omitzero" url:"-"`
 	// OrganizationID is the ID of the organization to bind the authorization to. The user must be an active member of it, and the organization picker is not shown.
 	OrganizationID *string `json:"organization_id,omitempty" url:"-"`
 }
@@ -65,9 +65,9 @@ type ConnectCreateOAuthApplicationParams struct {
 	// Description is a description for the application.
 	Description *string `json:"description,omitempty"`
 	// Scopes is the OAuth scopes granted to the application.
-	Scopes []string `json:"scopes,omitempty"`
+	Scopes []string `json:"scopes,omitzero"`
 	// RedirectURIs is redirect URIs for the application.
-	RedirectURIs []*RedirectURIInput `json:"redirect_uris,omitempty"`
+	RedirectURIs []*RedirectURIInput `json:"redirect_uris,omitzero"`
 	// UsesPKCE is whether the application uses PKCE (Proof Key for Code Exchange).
 	UsesPKCE *bool `json:"uses_pkce,omitempty"`
 	// OrganizationID is the organization ID this application belongs to. Required when is_first_party is false.
@@ -80,8 +80,8 @@ type createOAuthApplicationBody struct {
 	Name            string              `json:"name"`
 	IsFirstParty    bool                `json:"is_first_party"`
 	Description     *string             `json:"description,omitempty"`
-	Scopes          []string            `json:"scopes,omitempty"`
-	RedirectURIs    []*RedirectURIInput `json:"redirect_uris,omitempty"`
+	Scopes          []string            `json:"scopes,omitzero"`
+	RedirectURIs    []*RedirectURIInput `json:"redirect_uris,omitzero"`
 	UsesPKCE        *bool               `json:"uses_pkce,omitempty"`
 	OrganizationID  *string             `json:"organization_id,omitempty"`
 }
@@ -115,7 +115,7 @@ type ConnectCreateM2MApplicationParams struct {
 	// Description is a description for the application.
 	Description *string `json:"description,omitempty"`
 	// Scopes is the OAuth scopes granted to the application.
-	Scopes []string `json:"scopes,omitempty"`
+	Scopes []string `json:"scopes,omitzero"`
 }
 
 // createM2MApplicationBody is the JSON request body for CreateM2MApplication.
@@ -124,7 +124,7 @@ type createM2MApplicationBody struct {
 	Name            string   `json:"name"`
 	OrganizationID  string   `json:"organization_id"`
 	Description     *string  `json:"description,omitempty"`
-	Scopes          []string `json:"scopes,omitempty"`
+	Scopes          []string `json:"scopes,omitzero"`
 }
 
 // CreateM2MApplication Create M2M application.
@@ -162,11 +162,11 @@ type ConnectUpdateApplicationParams struct {
 	// Description is a description for the application.
 	Description *string `json:"description,omitempty" url:"-"`
 	// Scopes is the OAuth scopes granted to the application.
-	Scopes []string `json:"scopes,omitempty" url:"-"`
+	Scopes []string `json:"scopes,omitzero" url:"-"`
 	// RedirectURIs is updated redirect URIs for the application. OAuth applications only.
-	RedirectURIs []*RedirectURIInput `json:"redirect_uris,omitempty" url:"-"`
+	RedirectURIs []*RedirectURIInput `json:"redirect_uris,omitzero" url:"-"`
 	// CORSOrigins is updated origins allowed to call the OAuth token endpoint for this application from a browser. Replaces the existing list. OAuth applications only.
-	CORSOrigins []string `json:"cors_origins,omitempty" url:"-"`
+	CORSOrigins []string `json:"cors_origins,omitzero" url:"-"`
 	// NullFields lists JSON field names to send as an explicit null,
 	// clearing the corresponding value (e.g. []string{"external_id"}).
 	NullFields []string `json:"-" url:"-"`
