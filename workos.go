@@ -20,18 +20,18 @@ type Client struct {
 	authorization             *AuthorizationService
 	clientAPI                 *ClientAPIService
 	sso                       *SSOService
-	pipes                     *PipeService
 	directorySync             *DirectorySyncService
 	events                    *EventService
 	featureFlags              *FeatureFlagService
 	organizationDomains       *OrganizationDomainService
 	organizations             *OrganizationService
 	apiKeys                   *APIKeyService
-	pipesProvider             *PipesProviderService
 	groups                    *GroupService
+	pipes                     *PipeService
 	organizationsIssuerTrusts *OrganizationsIssuerTrustService
 	platformTeams             *PlatformTeamService
 	adminPortal               *AdminPortalService
+	protectedResources        *ProtectedResourceService
 	radar                     *RadarService
 	userManagement            *UserManagementService
 	organizationMembership    *OrganizationMembershipService
@@ -59,18 +59,18 @@ func NewClient(apiKey string, opts ...ClientOption) *Client {
 	c.authorization = &AuthorizationService{client: c}
 	c.clientAPI = &ClientAPIService{client: c}
 	c.sso = &SSOService{client: c}
-	c.pipes = &PipeService{client: c}
 	c.directorySync = &DirectorySyncService{client: c}
 	c.events = &EventService{client: c}
 	c.featureFlags = &FeatureFlagService{client: c}
 	c.organizationDomains = &OrganizationDomainService{client: c}
 	c.organizations = &OrganizationService{client: c}
 	c.apiKeys = &APIKeyService{client: c}
-	c.pipesProvider = &PipesProviderService{client: c}
 	c.groups = &GroupService{client: c}
+	c.pipes = &PipeService{client: c}
 	c.organizationsIssuerTrusts = &OrganizationsIssuerTrustService{client: c}
 	c.platformTeams = &PlatformTeamService{client: c}
 	c.adminPortal = &AdminPortalService{client: c}
+	c.protectedResources = &ProtectedResourceService{client: c}
 	c.radar = &RadarService{client: c}
 	c.userManagement = &UserManagementService{client: c}
 	c.organizationMembership = &OrganizationMembershipService{client: c}
@@ -112,11 +112,6 @@ func (c *Client) SSO() *SSOService {
 	return c.sso
 }
 
-// Pipes returns the Pipes service.
-func (c *Client) Pipes() *PipeService {
-	return c.pipes
-}
-
 // DirectorySync returns the DirectorySync service.
 func (c *Client) DirectorySync() *DirectorySyncService {
 	return c.directorySync
@@ -147,14 +142,14 @@ func (c *Client) APIKeys() *APIKeyService {
 	return c.apiKeys
 }
 
-// PipesProvider returns the PipesProvider service.
-func (c *Client) PipesProvider() *PipesProviderService {
-	return c.pipesProvider
-}
-
 // Groups returns the Groups service.
 func (c *Client) Groups() *GroupService {
 	return c.groups
+}
+
+// Pipes returns the Pipes service.
+func (c *Client) Pipes() *PipeService {
+	return c.pipes
 }
 
 // OrganizationsIssuerTrusts returns the OrganizationsIssuerTrusts service.
@@ -170,6 +165,11 @@ func (c *Client) PlatformTeams() *PlatformTeamService {
 // AdminPortal returns the AdminPortal service.
 func (c *Client) AdminPortal() *AdminPortalService {
 	return c.adminPortal
+}
+
+// ProtectedResources returns the ProtectedResources service.
+func (c *Client) ProtectedResources() *ProtectedResourceService {
+	return c.protectedResources
 }
 
 // Radar returns the Radar service.

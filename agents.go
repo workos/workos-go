@@ -31,8 +31,12 @@ type AgentsCreateBlueprintParams struct {
 	Name string `json:"name" url:"-"`
 	// Description is human-readable description of the agent blueprint.
 	Description *string `json:"description,omitempty" url:"-"`
+	// PermissionsEnforcement is how delegated access token permissions are derived: `rbac` keeps only the permissions the user's current roles still hold, `static` keeps every delegated permission regardless of the user's roles. Defaults to `rbac`. `static` is only available to teams in the protected resources beta.
+	PermissionsEnforcement *AgentBlueprintsCreateRequestPermissionsEnforcement `json:"permissions_enforcement,omitempty" url:"-"`
+	// AllowedAuthMethods is authorization methods that may mint grants or sessions for this blueprint, within what the environment allows: `api_key`, `mcp`, `ema`, and `agent_registration`. Defaults to `api_key`, `mcp` and `ema`. An empty list allows none.
+	AllowedAuthMethods []AgentBlueprintsCreateRequestAllowedAuthMethods `json:"allowed_auth_methods,omitzero" url:"-"`
 	// Permissions is permissions forming the ceiling on what sessions minted from this blueprint may do. Each slug must exist in the environment and may appear once.
-	Permissions []interface{} `json:"permissions,omitempty" url:"-"`
+	Permissions []interface{} `json:"permissions,omitzero" url:"-"`
 	// InvocableBy is who may mint sessions from this blueprint.
 	InvocableBy *AgentBlueprintsCreateRequestInvocableBy `json:"invocable_by,omitempty" url:"-"`
 	// InvocableAs is how sessions may be minted from this blueprint.
@@ -69,8 +73,14 @@ type AgentsUpdateBlueprintParams struct {
 	Name *string `json:"name,omitempty" url:"-"`
 	// Description is human-readable description of the agent blueprint. Pass `null` to clear it.
 	Description *string `json:"description,omitempty" url:"-"`
+	// PermissionsEnforcement is how delegated access token permissions are derived: `rbac` keeps only the permissions the user's current roles still hold, `static` keeps every delegated permission regardless of the user's roles. `static` is only available to teams in the protected resources beta.
+	PermissionsEnforcement *AgentBlueprintsUpdateRequestPermissionsEnforcement `json:"permissions_enforcement,omitempty" url:"-"`
+	// AllowedAuthMethods is authorization methods that may mint grants or sessions for this blueprint. Removing a method refuses new grants and sessions through it at once; grants already issued through it stay live unless `revoke_existing_grants` is `true`.
+	AllowedAuthMethods []AgentBlueprintsUpdateRequestAllowedAuthMethods `json:"allowed_auth_methods,omitzero" url:"-"`
+	// RevokeExistingGrants is when `true`, revokes the live grants of this blueprint's agents that were issued through an authorization method the blueprint no longer allows after this update. Defaults to `false`.
+	RevokeExistingGrants *bool `json:"revoke_existing_grants,omitempty" url:"-"`
 	// Permissions is permissions forming the ceiling on what sessions minted from this blueprint may do. Each slug must exist in the environment and may appear once.
-	Permissions []interface{} `json:"permissions,omitempty" url:"-"`
+	Permissions []interface{} `json:"permissions,omitzero" url:"-"`
 	// InvocableBy is who may mint sessions from this blueprint. Omitted lists are left unchanged.
 	InvocableBy *AgentBlueprintsUpdateRequestInvocableBy `json:"invocable_by,omitempty" url:"-"`
 	// InvocableAs is how sessions may be minted from this blueprint. Omitted lists are left unchanged.
