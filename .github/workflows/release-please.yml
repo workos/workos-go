@@ -5,6 +5,11 @@
 # the SDK's entry has exclude-paths, not to the SDK. Set "release-as" on the
 # package in release-please-config.json, or put the footer on a commit that
 # changes one of that package's files.
+#
+# Do not add a CHANGELOG.md file to a new workloadidentity module. release-please
+# creates the file in the first release PR. If a file with only the line
+# "# Changelog" is there, release-please moves that line to the end of the
+# file as "## Changelog".
 name: Release Please
 
 on:
