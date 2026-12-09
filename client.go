@@ -66,9 +66,20 @@ func (c *Client) request(
 	ctx = withCredentialRecovery(ctx)
 
 	var lastErr error
+	// WithTimeout is a deadline for the whole call. Retry-After is waited
+	// outside http.Client.Timeout, so a wait that would run past the deadline
+	// returns the previous attempt's error, and a later attempt only gets the
+	// time still left.
+	var deadline time.Time
+	if cfg.timeout > 0 {
+		deadline = time.Now().Add(cfg.timeout)
+	}
 	for attempt := 0; attempt <= maxRetries; attempt++ {
 		if attempt > 0 {
 			wait := backoff(attempt, lastErr)
+			if !deadline.IsZero() && wait >= time.Until(deadline) {
+				return nil, lastErr
+			}
 			select {
 			case <-ctx.Done():
 				return nil, ctx.Err()
@@ -130,8 +141,15 @@ func (c *Client) request(
 
 		httpClient := c.httpClient
 		if cfg.timeout > 0 {
+			remaining := cfg.timeout
+			if attempt > 0 {
+				remaining = time.Until(deadline)
+			}
+			if remaining <= 0 {
+				return nil, lastErr
+			}
 			clonedClient := *httpClient
-			clonedClient.Timeout = cfg.timeout
+			clonedClient.Timeout = remaining
 			httpClient = &clonedClient
 		}
 

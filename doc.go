@@ -68,4 +68,7 @@
 //
 // The client automatically retries on 429 and 5xx status codes with exponential
 // backoff and jitter. The Retry-After header is respected when present.
+//
+// WithTimeout sets a deadline for the full call, which includes the retries.
+// The client does not start a retry wait that ends after the deadline.
 package workos

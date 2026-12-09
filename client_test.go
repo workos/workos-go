@@ -128,3 +128,81 @@ func TestClient_IdempotencyKeyOnPOST(t *testing.T) {
 	// Verify it looks like a UUID (36 chars with hyphens)
 	require.Len(t, capturedKey, 36)
 }
+
+func TestClient_WithTimeoutBoundsRetryAfterWait(t *testing.T) {
+	var attempt atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		attempt.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Retry-After", "30")
+		w.WriteHeader(http.StatusTooManyRequests)
+		w.Write([]byte(`{"code":"rate_limit_exceeded","message":"Too Many Requests"}`))
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL), workos.WithMaxRetries(1))
+	start := time.Now()
+	_, err := client.Organizations().Get(context.Background(), "org_01", workos.WithTimeout(500*time.Millisecond))
+	elapsed := time.Since(start)
+
+	require.Error(t, err)
+	require.Less(t, elapsed, 5*time.Second)
+	require.Equal(t, int32(1), attempt.Load())
+	var apiErr *workos.APIError
+	require.ErrorAs(t, err, &apiErr)
+	require.Equal(t, http.StatusTooManyRequests, apiErr.StatusCode)
+}
+
+func TestClient_WithTimeoutAllowsRetryInsideBudget(t *testing.T) {
+	var attempt atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := attempt.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		if n == 1 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			w.Write([]byte(`{"code":"rate_limit_exceeded","message":"Too Many Requests"}`))
+			return
+		}
+		w.Write([]byte(`{"id":"org_01","name":"Test Org"}`))
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL), workos.WithMaxRetries(1))
+	result, err := client.Organizations().Get(context.Background(), "org_01", workos.WithTimeout(5*time.Second))
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "org_01", result.ID)
+	require.Equal(t, int32(2), attempt.Load())
+}
+
+func TestClient_WithTimeoutLimitsRetryToRemainingBudget(t *testing.T) {
+	var attempt atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if attempt.Add(1) == 1 {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+			w.Write([]byte(`{"code":"rate_limit_exceeded","message":"Too Many Requests"}`))
+			return
+		}
+		// The retry gets no response before the deadline.
+		select {
+		case <-r.Context().Done():
+		case <-time.After(10 * time.Second):
+		}
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL), workos.WithMaxRetries(1))
+	start := time.Now()
+	_, err := client.Organizations().Get(context.Background(), "org_01", workos.WithTimeout(1500*time.Millisecond))
+	elapsed := time.Since(start)
+
+	// The 1s wait fits in the 1.5s budget, so the client sends a retry. The
+	// retry gets only the time that remains, and the call stops at 1.5s. With
+	// a new 1.5s timeout for the retry, the call stops at 2.5s.
+	var netErr *workos.NetworkError
+	require.ErrorAs(t, err, &netErr)
+	require.Equal(t, int32(2), attempt.Load())
+	require.Less(t, elapsed, 2*time.Second)
+}

@@ -72,7 +72,10 @@ func WithExtraHeaders(h http.Header) RequestOption {
 	return func(r *requestConfig) { r.extraHeaders = h }
 }
 
-// WithTimeout sets a timeout for the request.
+// WithTimeout sets a deadline for the full call, not for each attempt. The
+// deadline includes all attempts and the waits between them. If a retry wait
+// does not fit in the time that remains, the call returns the error from the
+// previous attempt. As a result, an attempt that times out gets no retry.
 func WithTimeout(d time.Duration) RequestOption {
 	return func(r *requestConfig) { r.timeout = d }
 }
