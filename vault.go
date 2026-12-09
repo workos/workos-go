@@ -14,6 +14,19 @@ type VaultService struct {
 	client *Client
 }
 
+// VaultListKeysParams contains the parameters for ListKeys.
+type VaultListKeysParams struct {
+	PaginationParams
+	// Search is json array of key context filters. Each filter has a `key` of `context_key`, `context_value` or `search` (either one) and a `value` to match, case-insensitively and in part. Values can contain only letters, numbers, `/`, `_` and `-`. Filters with different keys must all match; filters with the same key match if any of them does.
+	Search *string `url:"search,omitempty" json:"-"`
+}
+
+// ListKeys
+// List the encryption keys in the environment with cursor-based pagination.
+func (s *VaultService) ListKeys(ctx context.Context, params *VaultListKeysParams, opts ...RequestOption) *Iterator[VaultKeySummary] {
+	return newIterator[VaultKeySummary](ctx, s.client, "GET", "/vault/v1/keys", params, "after", "data", opts, map[string]string{"limit": "10"})
+}
+
 // VaultCreateDataKeyParams contains the parameters for CreateDataKey.
 type VaultCreateDataKeyParams struct {
 	// Context is map of values used to determine the encryption key.
@@ -48,6 +61,23 @@ func (s *VaultService) CreateDecrypt(ctx context.Context, params *VaultCreateDec
 	return &result, nil
 }
 
+// VaultUpdateMetadataParams contains the parameters for UpdateMetadata.
+type VaultUpdateMetadataParams struct {
+	// KeyContext is the key context to look up, with at most 10 key-value pairs. Each pair is looked up on its own.
+	KeyContext map[string]string `json:"key_context" url:"-"`
+}
+
+// UpdateMetadata get keys by context
+// Look up the keys for a key context. Each key-value pair in `key_context` is looked up on its own and returns the key Vault uses for that pair. The response maps the ID of each key found to its metadata, in the same shape as getting a single key. Pairs with no key are left out, so the response is an empty object when none of them has a key. This request only reads keys; it never creates one.
+func (s *VaultService) UpdateMetadata(ctx context.Context, params *VaultUpdateMetadataParams, opts ...RequestOption) (*VaultKeyMetadataResponse, error) {
+	var result VaultKeyMetadataResponse
+	_, err := s.client.request(ctx, "PUT", "/vault/v1/keys/metadata", nil, params, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // VaultCreateRekeyParams contains the parameters for CreateRekey.
 type VaultCreateRekeyParams struct {
 	// Context is map of values used to determine the new encryption key.
@@ -61,6 +91,45 @@ type VaultCreateRekeyParams struct {
 func (s *VaultService) CreateRekey(ctx context.Context, params *VaultCreateRekeyParams, opts ...RequestOption) (*CreateDataKeyResponse, error) {
 	var result CreateDataKeyResponse
 	_, err := s.client.request(ctx, "POST", "/vault/v1/keys/rekey", nil, params, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// GetKey get a key
+// Fetch the metadata of an encryption key.
+func (s *VaultService) GetKey(ctx context.Context, id string, opts ...RequestOption) (*VaultKey, error) {
+	var result VaultKey
+	_, err := s.client.request(ctx, "GET", fmt.Sprintf("/vault/v1/keys/%s", url.PathEscape(id)), nil, nil, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// VaultUpdateKeyParams contains the parameters for UpdateKey.
+type VaultUpdateKeyParams struct {
+	// RotationPeriod is number of days between automatic rotations, from 90 to 2560.
+	RotationPeriod int `json:"rotation_period" url:"-"`
+}
+
+// UpdateKey update a key's rotation period
+// Set how often a key is automatically rotated. Automatic rotation is enabled if it isn't already.
+func (s *VaultService) UpdateKey(ctx context.Context, id string, params *VaultUpdateKeyParams, opts ...RequestOption) (*UpdateVaultKeyResponse, error) {
+	var result UpdateVaultKeyResponse
+	_, err := s.client.request(ctx, "PUT", fmt.Sprintf("/vault/v1/keys/%s", url.PathEscape(id)), nil, params, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// DeleteKey delete a key
+// Schedule a key managed by WorkOS Vault for deletion. The key stops working as soon as the deletion is scheduled, so it can no longer create or decrypt data keys. Its key material is destroyed after a waiting period of at least 7 days, on the `scheduled_deletion` date in the response. The key counts toward the environment's unique key limit until it is destroyed. Deleting a key that is already scheduled for deletion returns its existing deletion date. A scheduled deletion can't be canceled through the API.
+func (s *VaultService) DeleteKey(ctx context.Context, id string, opts ...RequestOption) (*DeleteVaultKeyResponse, error) {
+	var result DeleteVaultKeyResponse
+	_, err := s.client.request(ctx, "DELETE", fmt.Sprintf("/vault/v1/keys/%s", url.PathEscape(id)), nil, nil, &result, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -181,9 +250,13 @@ type VaultDeleteKvParams struct {
 
 // DeleteKv delete an object
 // Delete an encrypted object.
-func (s *VaultService) DeleteKv(ctx context.Context, id string, params *VaultDeleteKvParams, opts ...RequestOption) error {
-	_, err := s.client.request(ctx, "DELETE", fmt.Sprintf("/vault/v1/kv/%s", url.PathEscape(id)), params, nil, nil, opts)
-	return err
+func (s *VaultService) DeleteKv(ctx context.Context, id string, params *VaultDeleteKvParams, opts ...RequestOption) (*DeleteObjectResponse, error) {
+	var result DeleteObjectResponse
+	_, err := s.client.request(ctx, "DELETE", fmt.Sprintf("/vault/v1/kv/%s", url.PathEscape(id)), params, nil, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
 }
 
 // ListKvMetadata describe an object

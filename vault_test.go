@@ -15,6 +15,44 @@ import (
 	"github.com/workos/workos-go/v10"
 )
 
+func TestVault_ListKeys(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "GET", r.Method)
+		require.Equal(t, "/vault/v1/keys", r.URL.Path)
+		require.Equal(t, "10", r.URL.Query().Get("limit"))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/list_vault_key_summary.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	iter := client.Vault().ListKeys(context.Background(), &workos.VaultListKeysParams{PaginationParams: workos.PaginationParams{Limit: ptrInt(10)}})
+	require.NotNil(t, iter)
+	require.True(t, iter.Next())
+	require.NoError(t, iter.Err())
+	item := iter.Current()
+	require.NotNil(t, item)
+}
+
+func TestVault_ListKeys_Empty(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"data":[],"list_metadata":{"before":null,"after":null}}`))
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	iter := client.Vault().ListKeys(context.Background(), &workos.VaultListKeysParams{PaginationParams: workos.PaginationParams{Limit: ptrInt(10)}})
+	require.False(t, iter.Next())
+	require.NoError(t, iter.Err())
+}
+
 func TestVault_CreateDataKey(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "POST", r.Method)
@@ -66,6 +104,40 @@ func TestVault_CreateDecrypt(t *testing.T) {
 	require.Equal(t, "DR9idtey9MpMrA1VRFrz30HB1yNgL2PoHZyjAkFeWgg=", result.DataKey)
 }
 
+func TestVault_UpdateMetadata(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "PUT", r.Method)
+		require.Equal(t, "/vault/v1/keys/metadata", r.URL.Path)
+		body, _ := io.ReadAll(r.Body)
+		var bodyMap map[string]interface{}
+		require.NoError(t, json.Unmarshal(body, &bodyMap))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/vault_key_metadata_response.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Vault().UpdateMetadata(context.Background(), &workos.VaultUpdateMetadataParams{})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Len(t, result.AdditionalProperties, 1)
+	require.NotNil(t, result.AdditionalProperties["key"])
+	encoded, err := json.Marshal(result)
+	require.NoError(t, err)
+	var wire map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(encoded, &wire))
+	require.Contains(t, wire, "key")
+	require.NotContains(t, wire, "additionalProperties")
+	var decoded workos.VaultKeyMetadataResponse
+	require.NoError(t, json.Unmarshal(encoded, &decoded))
+	require.Equal(t, result.AdditionalProperties, decoded.AdditionalProperties)
+}
+
 func TestVault_CreateRekey(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "POST", r.Method)
@@ -90,6 +162,73 @@ func TestVault_CreateRekey(t *testing.T) {
 	require.Equal(t, "bf51ccec-78b4-5200-b383-35730e71ef61", result.ID)
 	require.Equal(t, "DR9idtey9MpMrA1VRFrz30HB1yNgL2PoHZyjAkFeWgg=", result.DataKey)
 	require.Equal(t, "V09TLkVLTS52MQBiZjUxY2NlYy03OGI0LTUyMDAtYjM4My0zNTczMGU3MWVmNjEBATEBJGJmNjVlMzI2LTQzYTAtNGIyMC04OGM0LTA3ZmYzZGU1NDM0YwF0YmY2NWUzMjYtNDNhMC00YjIwLTg4YzQtMDdmZjNkZTU0MzRj", result.EncryptedKeys)
+}
+
+func TestVault_GetKey(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "GET", r.Method)
+		require.Equal(t, "/vault/v1/keys/test_id", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/vault_key.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Vault().GetKey(context.Background(), "test_id")
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "bf65e326-43a0-4b20-88c4-07ff3de5434c", result.ID)
+	require.Equal(t, "2024-06-15T10:30:00.000Z", result.CreatedAt)
+	require.Equal(t, "enabled", result.State)
+}
+
+func TestVault_UpdateKey(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "PUT", r.Method)
+		require.Equal(t, "/vault/v1/keys/test_id", r.URL.Path)
+		body, _ := io.ReadAll(r.Body)
+		var bodyMap map[string]interface{}
+		require.NoError(t, json.Unmarshal(body, &bodyMap))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/update_vault_key_response.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Vault().UpdateKey(context.Background(), "test_id", &workos.VaultUpdateKeyParams{})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+}
+
+func TestVault_DeleteKey(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "DELETE", r.Method)
+		require.Equal(t, "/vault/v1/keys/test_id", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/delete_vault_key_response.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Vault().DeleteKey(context.Background(), "test_id")
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "2024-06-22T10:30:00.000Z", result.ScheduledDeletion)
 }
 
 func TestVault_ListKv(t *testing.T) {
@@ -231,13 +370,21 @@ func TestVault_DeleteKv(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "DELETE", r.Method)
 		require.Equal(t, "/vault/v1/kv/test_id", r.URL.Path)
-		w.WriteHeader(http.StatusNoContent)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/delete_object_response.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
 	}))
 	defer server.Close()
 
 	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	err := client.Vault().DeleteKv(context.Background(), "test_id", &workos.VaultDeleteKvParams{})
+	result, err := client.Vault().DeleteKv(context.Background(), "test_id", &workos.VaultDeleteKvParams{})
 	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "my-secret", result.Name)
 }
 
 func TestVault_ListKvMetadata(t *testing.T) {
@@ -291,8 +438,9 @@ func TestVault_Error401(t *testing.T) {
 	defer server.Close()
 
 	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	_, err := client.Vault().CreateDataKey(context.Background(), &workos.VaultCreateDataKeyParams{})
-	require.IsType(t, &workos.AuthenticationError{}, err)
+	iter := client.Vault().ListKeys(context.Background(), &workos.VaultListKeysParams{})
+	require.False(t, iter.Next())
+	require.IsType(t, &workos.AuthenticationError{}, iter.Err())
 }
 
 func TestVault_Error404(t *testing.T) {
@@ -304,8 +452,9 @@ func TestVault_Error404(t *testing.T) {
 	defer server.Close()
 
 	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	_, err := client.Vault().CreateDataKey(context.Background(), &workos.VaultCreateDataKeyParams{})
-	require.IsType(t, &workos.NotFoundError{}, err)
+	iter := client.Vault().ListKeys(context.Background(), &workos.VaultListKeysParams{})
+	require.False(t, iter.Next())
+	require.IsType(t, &workos.NotFoundError{}, iter.Err())
 }
 
 func TestVault_Error422(t *testing.T) {
@@ -317,6 +466,7 @@ func TestVault_Error422(t *testing.T) {
 	defer server.Close()
 
 	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	_, err := client.Vault().CreateDataKey(context.Background(), &workos.VaultCreateDataKeyParams{})
-	require.IsType(t, &workos.UnprocessableEntityError{}, err)
+	iter := client.Vault().ListKeys(context.Background(), &workos.VaultListKeysParams{})
+	require.False(t, iter.Next())
+	require.IsType(t, &workos.UnprocessableEntityError{}, iter.Err())
 }
