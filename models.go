@@ -2,6 +2,8 @@
 
 package workos
 
+import "encoding/json"
+
 // UserObject represents a user object.
 type UserObject struct {
 	// ID is your application's user identifier, which will be stored as an [`external_id`](https://workos.com/docs/authkit/metadata/external-identifiers). Used for upserting and deduplication.
@@ -15,7 +17,7 @@ type UserObject struct {
 	// Name is the user's full name.
 	Name *string `json:"name,omitempty"`
 	// Metadata is a set of key-value pairs to attach to the user.
-	Metadata map[string]string `json:"metadata,omitempty"`
+	Metadata map[string]string `json:"metadata,omitzero"`
 }
 
 // UserConsentOption represents a user consent option.
@@ -47,11 +49,11 @@ type CreateOAuthApplication struct {
 	// Description is a description for the application.
 	Description *string `json:"description,omitempty"`
 	// Scopes is the OAuth scopes granted to the application.
-	Scopes []string `json:"scopes,omitempty"`
+	Scopes []string `json:"scopes,omitzero"`
 	// RedirectURIs is redirect URIs for the application.
-	RedirectURIs []*RedirectURIInput `json:"redirect_uris,omitempty"`
+	RedirectURIs []*RedirectURIInput `json:"redirect_uris,omitzero"`
 	// CORSOrigins is origins allowed to call the OAuth token endpoint for this application from a browser.
-	CORSOrigins []string `json:"cors_origins,omitempty"`
+	CORSOrigins []string `json:"cors_origins,omitzero"`
 	// UsesPKCE is whether the application uses PKCE (Proof Key for Code Exchange).
 	UsesPKCE *bool `json:"uses_pkce,omitempty"`
 	// IsFirstParty is whether this is a first-party application. Third-party applications require an organization_id.
@@ -69,7 +71,7 @@ type CreateM2MApplication struct {
 	// Description is a description for the application.
 	Description *string `json:"description,omitempty"`
 	// Scopes is the OAuth scopes granted to the application.
-	Scopes []string `json:"scopes,omitempty"`
+	Scopes []string `json:"scopes,omitzero"`
 	// OrganizationID is the organization ID this application belongs to.
 	OrganizationID string `json:"organization_id"`
 }
@@ -83,7 +85,7 @@ type AuditLogEventActor struct {
 	// Name is optional actor name.
 	Name *string `json:"name,omitempty"`
 	// Metadata is additional data associated with the event or entity.
-	Metadata map[string]interface{} `json:"metadata,omitempty"`
+	Metadata map[string]interface{} `json:"metadata,omitzero"`
 }
 
 // AuditLogEventTarget is an alias for AuditLogEventActor.
@@ -110,7 +112,7 @@ type AuditLogEvent struct {
 	// Context is additional context about where and how the action occurred.
 	Context *AuditLogEventContext `json:"context"`
 	// Metadata is additional data associated with the event or entity.
-	Metadata map[string]interface{} `json:"metadata,omitempty"`
+	Metadata map[string]interface{} `json:"metadata,omitzero"`
 	// Version is what schema version the event is associated with.
 	Version *int `json:"version,omitempty"`
 }
@@ -171,11 +173,11 @@ type CreateConnectionSAMLOptions struct {
 	// IdpSSOURL is the Identity Provider SSO URL. Required when configuring the connection with manual IdP fields.
 	IdpSSOURL *string `json:"idp_sso_url,omitempty"`
 	// IdpSigningCerts is the X.509 certificates used to verify signed SAML responses from the Identity Provider. Required when configuring the connection with manual IdP fields.
-	IdpSigningCerts []string `json:"idp_signing_certs,omitempty"`
+	IdpSigningCerts []string `json:"idp_signing_certs,omitzero"`
 	// SpSigningKeyPair is the customer-owned key pair used to sign SAML requests sent to the Identity Provider. When omitted, WorkOS generates and manages the signing key pair.
 	SpSigningKeyPair *CreateConnectionKeyPair `json:"sp_signing_key_pair,omitempty"`
 	// SpEncryptionKeyPairs is the customer-owned key pairs used to decrypt encrypted SAML responses from the Identity Provider. When omitted, WorkOS generates and manages the encryption key pair.
-	SpEncryptionKeyPairs []*CreateConnectionKeyPair `json:"sp_encryption_key_pairs,omitempty"`
+	SpEncryptionKeyPairs []*CreateConnectionKeyPair `json:"sp_encryption_key_pairs,omitzero"`
 }
 
 // CreateConnectionOIDCOptions represents a create connection oidc options.
@@ -221,7 +223,7 @@ type CreateConnectionAttributeMaps struct {
 	// StandardAttributes is how IdP attributes or claims map onto the standard WorkOS profile fields. Provided fields override the defaults for the connection type.
 	StandardAttributes *CreateConnectionStandardAttributes `json:"standard_attributes,omitempty"`
 	// CustomAttributes is how IdP attributes or claims map onto custom attributes, keyed by custom attribute name. Custom attributes must already be defined in the WorkOS dashboard.
-	CustomAttributes map[string]string `json:"custom_attributes,omitempty"`
+	CustomAttributes map[string]string `json:"custom_attributes,omitzero"`
 }
 
 // PatchConnectionSAMLOptions represents a patch connection SAML options.
@@ -279,7 +281,7 @@ type PatchConnectionAttributeMaps struct {
 	// StandardAttributes is how IdP attributes or claims map onto the standard WorkOS profile fields. Only the provided fields are updated.
 	StandardAttributes *PatchConnectionStandardAttributes `json:"standard_attributes,omitempty"`
 	// CustomAttributes is how IdP attributes or claims map onto custom attributes, keyed by custom attribute name. Custom attributes must already be defined in the WorkOS dashboard. Only the provided keys are updated; a `null` value unsets that mapping.
-	CustomAttributes map[string]*string `json:"custom_attributes,omitempty"`
+	CustomAttributes map[string]*string `json:"custom_attributes,omitzero"`
 }
 
 // OrganizationDomainData represents an organization domain data.
@@ -296,7 +298,7 @@ type DataIntegrationCredentialsInput struct {
 	Type DataIntegrationCredentialsInputType `json:"type"`
 	// ClientID is oAuth client ID for the provider app. Required when `type` is `custom`; omit for `organization`.
 	ClientID *string `json:"client_id,omitempty"`
-	// ClientSecret is oAuth client secret for the provider app. Required when `type` is `custom`; omit for `organization`.
+	// ClientSecret is oAuth client secret for the provider app. Omit for eligible public OAuth clients or `organization` credentials.
 	ClientSecret *string `json:"client_secret,omitempty"`
 }
 
@@ -329,10 +331,10 @@ type CustomProviderDefinition struct {
 	// ClientSecretRequired is whether a client secret is required for this provider. Defaults to `true`.
 	ClientSecretRequired *bool `json:"client_secret_required,omitempty"`
 	// AdditionalAuthorizationParameters is additional static query parameters appended to the authorization request.
-	AdditionalAuthorizationParameters map[string]string `json:"additional_authorization_parameters,omitempty"`
+	AdditionalAuthorizationParameters map[string]string `json:"additional_authorization_parameters,omitzero"`
 	// TokenBodyContentType is the Content-Type used when exchanging the token request.
 	TokenBodyContentType *string `json:"token_body_content_type,omitempty"`
-	// AuthenticateVia is how client credentials are sent when exchanging authorization codes and refreshing tokens.
+	// AuthenticateVia is how client credentials are sent when exchanging authorization codes and refreshing tokens. Use `none` for public OAuth clients with PKCE and no client secret.
 	AuthenticateVia *CustomProviderDefinitionAuthenticateVia `json:"authenticate_via,omitempty"`
 }
 
@@ -355,7 +357,7 @@ type UpdateCustomProviderDefinition struct {
 	// ClientSecretRequired is whether a client secret is required for this provider.
 	ClientSecretRequired *bool `json:"client_secret_required,omitempty"`
 	// AdditionalAuthorizationParameters is additional static query parameters appended to the authorization request.
-	AdditionalAuthorizationParameters map[string]string `json:"additional_authorization_parameters,omitempty"`
+	AdditionalAuthorizationParameters map[string]string `json:"additional_authorization_parameters,omitzero"`
 	// TokenBodyContentType is the Content-Type used when exchanging the token request.
 	TokenBodyContentType *string `json:"token_body_content_type,omitempty"`
 	// AuthenticateVia is how client credentials are sent when exchanging authorization codes and refreshing tokens.
@@ -404,6 +406,7 @@ type (
 	FlagRuleUpdatedContextConfiguredTargetOrganization                         = Actor
 	FlagRuleUpdatedContextPreviousAttributeContextConfiguredTargetOrganization = Actor
 	ClaimViewResponseOrganization                                              = Actor
+	ClaimViewResponseAgentClient                                               = Actor
 	UserRoleAssignmentSourceGroup                                              = Actor
 )
 
@@ -472,14 +475,14 @@ type ErrorBodyWithConstraintsPropertyErrors struct {
 	// Message is a human-readable error message.
 	Message *string `json:"message,omitempty"`
 	// Errors is the list of validation errors.
-	Errors []*ErrorBodyWithConstraintsPropertyError `json:"errors,omitempty"`
+	Errors []*ErrorBodyWithConstraintsPropertyError `json:"errors,omitzero"`
 }
 
 // ErrorBodyWithConstraintsPropertyError represents an error body with constraints property error.
 type ErrorBodyWithConstraintsPropertyError struct {
 	// Property is the property that failed validation.
 	Property    *string                `json:"property,omitempty"`
-	Constraints map[string]interface{} `json:"constraints,omitempty"`
+	Constraints map[string]interface{} `json:"constraints,omitzero"`
 }
 
 // ErrorBodyWithCodeStatusCode represents an error body with code status code.
@@ -626,6 +629,16 @@ type EmailCompletionRequiredErrorBodyWithEmailCompletionToken struct {
 	EmailCompletionToken string `json:"email_completion_token"`
 }
 
+// InsufficientScopeErrorBodyWithRequiredScope represents an insufficient scope error body with required scope.
+type InsufficientScopeErrorBodyWithRequiredScope struct {
+	// Code is the error code identifying the type of error.
+	Code string `json:"code"`
+	// Message is a human-readable description of the error.
+	Message string `json:"message"`
+	// RequiredScope is the scope the API key needs for this request. Absent when no scope would allow it.
+	RequiredScope *string `json:"required_scope,omitempty"`
+}
+
 // UnauthorizedErrorBody represents an unauthorized error body.
 type UnauthorizedErrorBody struct {
 	Error string `json:"error"`
@@ -759,6 +772,22 @@ type ConnectionTypeNotUpdatableErrorBody struct {
 	Message string `json:"message"`
 }
 
+// InvalidLogoutURIErrorBody represents an invalid logout uri error body.
+type InvalidLogoutURIErrorBody struct {
+	// Code is the error code identifying the type of error.
+	Code string `json:"code"`
+	// Message is a human-readable description of the error.
+	Message string `json:"message"`
+}
+
+// InvalidWildcardLogoutURIErrorBody represents an invalid wildcard logout uri error body.
+type InvalidWildcardLogoutURIErrorBody struct {
+	// Code is the error code identifying the type of error.
+	Code string `json:"code"`
+	// Message is a human-readable description of the error.
+	Message string `json:"message"`
+}
+
 // ConnectedAccountLimitReachedErrorBody represents a connected account limit reached error body.
 type ConnectedAccountLimitReachedErrorBody struct {
 	// Code is the error code identifying the type of error.
@@ -787,6 +816,22 @@ type InvalidRequestParametersErrorBodyWithErrors struct {
 
 // InvalidRefreshTokenErrorBody represents an invalid refresh token error body.
 type InvalidRefreshTokenErrorBody struct {
+	// Code is the error code identifying the type of error.
+	Code string `json:"code"`
+	// Message is a human-readable description of the error.
+	Message string `json:"message"`
+}
+
+// DefaultRedirectURIRequiredErrorBody represents a default redirect uri required error body.
+type DefaultRedirectURIRequiredErrorBody struct {
+	// Code is the error code identifying the type of error.
+	Code string `json:"code"`
+	// Message is a human-readable description of the error.
+	Message string `json:"message"`
+}
+
+// WildcardDefaultRedirectURINotAllowedErrorBody represents a wildcard default redirect uri not allowed error body.
+type WildcardDefaultRedirectURINotAllowedErrorBody struct {
 	// Code is the error code identifying the type of error.
 	Code string `json:"code"`
 	// Message is a human-readable description of the error.
@@ -1342,6 +1387,14 @@ type DeleteObjectResponse struct {
 	Success bool `json:"success"`
 }
 
+// DeleteVaultKeyResponse represents a delete vault key response.
+type DeleteVaultKeyResponse struct {
+	// ScheduledDeletion is timestamp after which the key material is destroyed. This can be more than 7 days away.
+	ScheduledDeletion string `json:"scheduled_deletion"`
+	// Success is whether the deletion was scheduled.
+	Success bool `json:"success"`
+}
+
 // ErrorResponse error response body.
 type ErrorResponse struct {
 	// Error is a human-readable description of the error.
@@ -1417,6 +1470,86 @@ type ObjectWithoutValue struct {
 	Name string `json:"name"`
 }
 
+// UpdateVaultKeyResponse represents an update vault key response.
+type UpdateVaultKeyResponse struct {
+	// Success is whether the rotation period was updated.
+	Success bool `json:"success"`
+}
+
+// VaultKey metadata for an encryption key managed by WorkOS Vault.
+type VaultKey struct {
+	// Context is the key context the key was created for.
+	Context map[string]string `json:"context"`
+	// CreatedAt is timestamp when the key was created.
+	CreatedAt string `json:"created_at"`
+	// Description is description of the key, or `null` if it has none.
+	Description *string `json:"description,omitempty"`
+	// ID is unique identifier of the key.
+	ID          string            `json:"id"`
+	KeyRotation *VaultKeyRotation `json:"key_rotation,omitempty"`
+	// Provider is where the key is held. `wos_vault` is a key managed by WorkOS Vault; `aws_kms` is an externally managed (BYOK) key in AWS KMS.
+	Provider VaultKeyProvider `json:"provider"`
+	// Ready is whether the key can currently be used to encrypt and decrypt data keys.
+	Ready bool `json:"ready"`
+	// Rotations is timestamps of the key's past rotations.
+	Rotations []string `json:"rotations,omitzero"`
+	// ScheduledDeletion is timestamp after which the key material is destroyed, when the key is scheduled for deletion.
+	ScheduledDeletion *string `json:"scheduled_deletion,omitempty"`
+	// State is current state of the key, such as `enabled`, `disabled`, `pending_deletion` or `pending_replica_deletion`. A key scheduled for deletion is in `pending_deletion` or `pending_replica_deletion`.
+	State string `json:"state"`
+	// Type is encryption algorithm of the key.
+	Type *string `json:"type,omitempty"`
+}
+
+// VaultKeyMetadataResponse the keys found for the key context, keyed by key ID. A key-value pair with no key is left out.
+type VaultKeyMetadataResponse struct {
+	// AdditionalProperties is additional properties not captured by named fields
+	AdditionalProperties map[string]*VaultKey `json:"-"`
+}
+
+// UnmarshalJSON reads every key of the object into AdditionalProperties.
+func (m *VaultKeyMetadataResponse) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	var entries map[string]*VaultKey
+	if err := json.Unmarshal(data, &entries); err != nil {
+		return err
+	}
+	m.AdditionalProperties = entries
+	return nil
+}
+
+// MarshalJSON writes the entries of AdditionalProperties at the top level of the object.
+func (m VaultKeyMetadataResponse) MarshalJSON() ([]byte, error) {
+	if m.AdditionalProperties == nil {
+		return []byte("{}"), nil
+	}
+	return json.Marshal(m.AdditionalProperties)
+}
+
+// VaultKeyRotation automatic rotation settings of a key.
+type VaultKeyRotation struct {
+	// Enabled is whether automatic rotation is enabled.
+	Enabled bool `json:"enabled"`
+	// NextRotation is timestamp of the next scheduled rotation.
+	NextRotation *string `json:"next_rotation,omitempty"`
+	// RotationPeriod is number of days between automatic rotations.
+	RotationPeriod *int `json:"rotation_period,omitempty"`
+}
+
+// VaultKeySummary summary of an encryption key returned in list responses.
+type VaultKeySummary struct {
+	// Context is the key context the key was created for.
+	Context map[string]string `json:"context"`
+	// CreatedAt is timestamp when the key was created.
+	CreatedAt string `json:"created_at"`
+	// ID is unique identifier of the key.
+	ID string `json:"id"`
+	// Provider is where the key is held.
+	Provider VaultKeySummaryProvider `json:"provider"`
+}
+
 // VersionListResponse represents a version list response.
 type VersionListResponse struct {
 	// Data is list of object versions.
@@ -1468,10 +1601,18 @@ type ClaimViewResponse struct {
 	ID string `json:"id"`
 	// Status is current status of the agent registration.
 	Status ClaimViewResponseStatus `json:"status"`
-	// UserCode is the user code the agent needs to complete the claim.
-	UserCode string `json:"user_code"`
+	// UserCode is the user code the agent needs to complete the claim. Null while the user must first consent at claim/approve.
+	UserCode *string `json:"user_code"`
 	// Organizations is organizations the user belongs to, offered as placement choices.
 	Organizations []*ClaimViewResponseOrganization `json:"organizations"`
+	// AgentClient is the agent client asking for access. Present when consent is required.
+	AgentClient *ClaimViewResponseAgentClient `json:"agent_client,omitempty"`
+	// Resource is the resource the agent asks to access. Present when consent is required.
+	Resource *ClaimViewResponseResource `json:"resource,omitempty"`
+	// Organization is the selected (or only) organization. Null while the user must choose one. Present when consent is required.
+	Organization *ClaimViewResponseOrganization `json:"organization,omitempty"`
+	// AgentProfiles is agent profiles the user may grant in the organization. Empty when none is eligible. Present when consent is required.
+	AgentProfiles []*ClaimViewResponseAgentProfile `json:"agent_profiles,omitzero"`
 }
 
 // AgentBlueprint represents an agent blueprint.
@@ -1484,6 +1625,10 @@ type AgentBlueprint struct {
 	Name string `json:"name"`
 	// Description is human-readable description of the agent blueprint.
 	Description *string `json:"description"`
+	// PermissionsEnforcement is how delegated access token permissions are derived: `rbac` keeps only the permissions the user's current roles still hold, `static` keeps every delegated permission regardless of the user's roles.
+	PermissionsEnforcement AgentBlueprintPermissionsEnforcement `json:"permissions_enforcement"`
+	// AllowedAuthMethods is authorization methods that may mint grants or sessions for this blueprint, within what the environment allows: `api_key`, `mcp`, `ema`, and/or `agent_registration`.
+	AllowedAuthMethods []AgentBlueprintAllowedAuthMethods `json:"allowed_auth_methods"`
 	// Permissions is deprecated: use `scoped_permissions`. Slugs of every permission in the ceiling, across all instance types.
 	//
 	// Deprecated: this field is deprecated.
@@ -1514,7 +1659,7 @@ type AgentInstance struct {
 	OrganizationID string `json:"organization_id"`
 	// OrganizationMembershipID is the organization membership of the delegating user; `null` for autonomous instances.
 	OrganizationMembershipID *string `json:"organization_membership_id"`
-	// Type is whether the instance acts on behalf of a specific user (`delegated`) or as itself (`autonomous`).
+	// Type is whether the instance acts on behalf of a specific user (`delegated`), as itself (`autonomous`), or for no user through an unclaimed agent registration (`anonymous`).
 	Type AgentInstanceType `json:"type"`
 	// CreatedAt is timestamp when the agent instance was created.
 	CreatedAt string `json:"created_at"`
@@ -1550,6 +1695,8 @@ type AgentTokenValidation struct {
 	AgentInstanceID string `json:"agent_instance_id"`
 	// AgentInstanceSessionID is the agent instance session backing the token.
 	AgentInstanceSessionID string `json:"agent_instance_session_id"`
+	// ApplicationGrantID is the application grant backing the token, or `null` when the token is backed by an agent instance session.
+	ApplicationGrantID *string `json:"application_grant_id,omitempty"`
 	// OrganizationID is the organization the agent acts within.
 	OrganizationID string `json:"organization_id"`
 	// Permissions is the effective permission slugs carried by the token.
@@ -1589,7 +1736,7 @@ type APIKey struct {
 	// ID is unique identifier of the API Key.
 	ID string `json:"id"`
 	// Owner is the entity that owns the API Key.
-	Owner *APIKeyOwner `json:"owner"`
+	Owner *APIKeyOwnerUnion `json:"owner"`
 	// Name is a descriptive name for the API Key.
 	Name string `json:"name"`
 	// ObfuscatedValue is an obfuscated representation of the API Key value.
@@ -1634,9 +1781,9 @@ type ConnectApplication struct {
 	// ApplicationType is the type of the application.
 	ApplicationType *string `json:"application_type,omitempty"`
 	// RedirectURIs is the redirect URIs configured for this application.
-	RedirectURIs []*ConnectApplicationRedirectURI `json:"redirect_uris,omitempty"`
+	RedirectURIs []*ConnectApplicationRedirectURI `json:"redirect_uris,omitzero"`
 	// CORSOrigins is the CORS origins allowed to call the OAuth token endpoint for this application from a browser.
-	CORSOrigins []string `json:"cors_origins,omitempty"`
+	CORSOrigins []string `json:"cors_origins,omitzero"`
 	// UsesPKCE is whether the application uses PKCE for authorization.
 	UsesPKCE *bool `json:"uses_pkce,omitempty"`
 	// IsFirstParty is whether the application is a first-party application.
@@ -1770,7 +1917,7 @@ type AuditLogSchema struct {
 	// Targets is the list of targets for the schema.
 	Targets []*AuditLogSchemaTarget `json:"targets"`
 	// Metadata is additional data associated with the event or entity.
-	Metadata map[string]interface{} `json:"metadata,omitempty"`
+	Metadata map[string]interface{} `json:"metadata,omitzero"`
 	// CreatedAt is the timestamp when the Audit Log Schema was created.
 	CreatedAt string `json:"created_at"`
 }
@@ -2091,7 +2238,7 @@ type DirectoryGroup struct {
 	// Name is the name of the Directory Group.
 	Name string `json:"name"`
 	// RawAttributes is the raw attributes received from the directory provider.
-	RawAttributes map[string]interface{} `json:"raw_attributes,omitempty"`
+	RawAttributes map[string]interface{} `json:"raw_attributes,omitzero"`
 	// CreatedAt is an ISO 8601 timestamp.
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is an ISO 8601 timestamp.
@@ -2121,7 +2268,7 @@ type DirectoryUser struct {
 	// Emails is a list of email addresses for the user.
 	//
 	// Deprecated: this field is deprecated.
-	Emails []*DirectoryUserEmail `json:"emails,omitempty"`
+	Emails []*DirectoryUserEmail `json:"emails,omitzero"`
 	// JobTitle is the job title of the user.
 	//
 	// Deprecated: this field is deprecated.
@@ -2140,7 +2287,7 @@ type DirectoryUser struct {
 	CustomAttributes map[string]interface{} `json:"custom_attributes"`
 	Role             *SlimRole              `json:"role,omitempty"`
 	// Roles is all roles assigned to the user.
-	Roles []*SlimRole `json:"roles,omitempty"`
+	Roles []*SlimRole `json:"roles,omitzero"`
 	// CreatedAt is an ISO 8601 timestamp.
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is an ISO 8601 timestamp.
@@ -2170,7 +2317,7 @@ type DirectoryUserWithGroups struct {
 	// Emails is a list of email addresses for the user.
 	//
 	// Deprecated: this field is deprecated.
-	Emails []*DirectoryUserWithGroupsEmail `json:"emails,omitempty"`
+	Emails []*DirectoryUserWithGroupsEmail `json:"emails,omitzero"`
 	// JobTitle is the job title of the user.
 	//
 	// Deprecated: this field is deprecated.
@@ -2189,7 +2336,7 @@ type DirectoryUserWithGroups struct {
 	CustomAttributes map[string]interface{} `json:"custom_attributes"`
 	Role             *SlimRole              `json:"role,omitempty"`
 	// Roles is all roles assigned to the user.
-	Roles []*SlimRole `json:"roles,omitempty"`
+	Roles []*SlimRole `json:"roles,omitzero"`
 	// CreatedAt is an ISO 8601 timestamp.
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is an ISO 8601 timestamp.
@@ -2233,14 +2380,14 @@ type EventContext struct {
 	// GoogleAnalyticsClientID is the Google Analytics client ID.
 	GoogleAnalyticsClientID *string `json:"google_analytics_client_id,omitempty"`
 	// GoogleAnalyticsSessions is the Google Analytics sessions associated with the event.
-	GoogleAnalyticsSessions []*EventContextGoogleAnalyticsSession `json:"google_analytics_sessions,omitempty"`
+	GoogleAnalyticsSessions []*EventContextGoogleAnalyticsSession `json:"google_analytics_sessions,omitzero"`
 	// AjsAnonymousID is the anonymous ID from analytics.
 	AjsAnonymousID *string `json:"ajs_anonymous_id,omitempty"`
 	// ClientID is the client ID associated with the event.
 	ClientID *string            `json:"client_id,omitempty"`
 	Actor    *EventContextActor `json:"actor,omitempty"`
 	// PreviousAttributes is attributes that changed from their previous values.
-	PreviousAttributes map[string]interface{} `json:"previous_attributes,omitempty"`
+	PreviousAttributes map[string]interface{} `json:"previous_attributes,omitzero"`
 }
 
 // FlagRule represents a flag rule.
@@ -2403,6 +2550,24 @@ type PipeConnectedAccount struct {
 	UpdatedAt string `json:"updated_at"`
 }
 
+// ProtectedResource represents a protected resource.
+type ProtectedResource struct {
+	// Object is the Protected Resource object.
+	Object string `json:"object"`
+	// ID is the unique ID of the Protected Resource.
+	ID string `json:"id"`
+	// Kind is the kind of resource being protected: an MCP server or an API.
+	Kind ProtectedResourceKind `json:"kind"`
+	// Name is the name of the Protected Resource.
+	Name string `json:"name"`
+	// Slug is an identifier derived from the name when the Protected Resource is created, unique within the environment. It does not change when the Protected Resource is renamed.
+	Slug string `json:"slug"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string `json:"created_at"`
+	// UpdatedAt is an ISO 8601 timestamp.
+	UpdatedAt string `json:"updated_at"`
+}
+
 // WaitlistUser represents a waitlist user.
 type WaitlistUser struct {
 	// ID is the unique ID of the waitlist entry.
@@ -2414,7 +2579,7 @@ type WaitlistUser struct {
 	// ApprovedAt is the timestamp when the entry was approved, or null if not yet approved.
 	ApprovedAt *string `json:"approved_at"`
 	// AdditionalFields is additional fields submitted when the user joined the waitlist. Values are user-provided — treat them as untrusted input when rendering or exporting.
-	AdditionalFields map[string]string `json:"additional_fields,omitempty"`
+	AdditionalFields map[string]string `json:"additional_fields,omitzero"`
 	// WaitlistID is the unique ID of the waitlist the entry belongs to.
 	WaitlistID *string `json:"waitlist_id,omitempty"`
 	// CreatedAt is an ISO 8601 timestamp.
@@ -2438,7 +2603,7 @@ type EventSchema struct {
 	// CreatedAt is an ISO 8601 timestamp.
 	CreatedAt string `json:"created_at"`
 	// Context is additional context about the event.
-	Context map[string]interface{} `json:"context,omitempty"`
+	Context map[string]interface{} `json:"context,omitzero"`
 }
 
 // ActionAuthenticationDenied represents an action authentication denied.
@@ -2535,12 +2700,16 @@ type AgentBlueprintCreatedData struct {
 	Name string `json:"name"`
 	// Description is human-readable description of the agent blueprint.
 	Description *string `json:"description"`
+	// PermissionsEnforcement is how delegated access token permissions are derived: `rbac` keeps only the permissions the user's current roles still hold, `static` keeps every delegated permission regardless of the user's roles. Absent from events emitted before this field was added.
+	PermissionsEnforcement *AgentBlueprintCreatedDataPermissionsEnforcement `json:"permissions_enforcement,omitempty"`
+	// AllowedAuthMethods is authorization methods that may mint grants or sessions for this blueprint: `api_key`, `mcp`, `ema`, and/or `agent_registration`. Absent from events emitted before this field was added.
+	AllowedAuthMethods []AgentBlueprintCreatedDataAllowedAuthMethods `json:"allowed_auth_methods,omitzero"`
 	// Permissions is deprecated: use `scoped_permissions`. Slugs of every permission in the ceiling, across all instance types.
 	//
 	// Deprecated: this field is deprecated.
 	Permissions []string `json:"permissions"`
 	// ScopedPermissions is permissions forming the ceiling on what sessions minted from this blueprint may do, with the instance types that receive each one. Absent from events emitted before this field was added.
-	ScopedPermissions []*AgentBlueprintCreatedDataScopedPermission `json:"scoped_permissions,omitempty"`
+	ScopedPermissions []*AgentBlueprintCreatedDataScopedPermission `json:"scoped_permissions,omitzero"`
 	// InvocableBy is who may mint sessions from this blueprint.
 	InvocableBy *AgentBlueprintCreatedDataInvocableBy `json:"invocable_by"`
 	// InvocableAs is how sessions may be minted from this blueprint.
@@ -2557,7 +2726,7 @@ type AgentBlueprintCreatedData struct {
 type AgentBlueprintCreatedDataScopedPermission struct {
 	// Slug is slug of the permission.
 	Slug string `json:"slug"`
-	// InstanceTypes is instance types whose sessions receive the permission: `delegated`, `autonomous`, or both.
+	// InstanceTypes is instance types whose sessions receive the permission: any of `delegated`, `autonomous`, and `anonymous`.
 	InstanceTypes []AgentBlueprintCreatedDataScopedPermissionInstanceTypes `json:"instance_types"`
 }
 
@@ -2637,12 +2806,16 @@ type AgentBlueprintUpdatedData struct {
 	Name string `json:"name"`
 	// Description is human-readable description of the agent blueprint.
 	Description *string `json:"description"`
+	// PermissionsEnforcement is how delegated access token permissions are derived: `rbac` keeps only the permissions the user's current roles still hold, `static` keeps every delegated permission regardless of the user's roles. Absent from events emitted before this field was added.
+	PermissionsEnforcement *AgentBlueprintUpdatedDataPermissionsEnforcement `json:"permissions_enforcement,omitempty"`
+	// AllowedAuthMethods is authorization methods that may mint grants or sessions for this blueprint: `api_key`, `mcp`, `ema`, and/or `agent_registration`. Absent from events emitted before this field was added.
+	AllowedAuthMethods []AgentBlueprintUpdatedDataAllowedAuthMethods `json:"allowed_auth_methods,omitzero"`
 	// Permissions is deprecated: use `scoped_permissions`. Slugs of every permission in the ceiling, across all instance types.
 	//
 	// Deprecated: this field is deprecated.
 	Permissions []string `json:"permissions"`
 	// ScopedPermissions is permissions forming the ceiling on what sessions minted from this blueprint may do, with the instance types that receive each one. Absent from events emitted before this field was added.
-	ScopedPermissions []*AgentBlueprintUpdatedDataScopedPermission `json:"scoped_permissions,omitempty"`
+	ScopedPermissions []*AgentBlueprintUpdatedDataScopedPermission `json:"scoped_permissions,omitzero"`
 	// InvocableBy is who may mint sessions from this blueprint.
 	InvocableBy *AgentBlueprintUpdatedDataInvocableBy `json:"invocable_by"`
 	// InvocableAs is how sessions may be minted from this blueprint.
@@ -2659,7 +2832,7 @@ type AgentBlueprintUpdatedData struct {
 type AgentBlueprintUpdatedDataScopedPermission struct {
 	// Slug is slug of the permission.
 	Slug string `json:"slug"`
-	// InstanceTypes is instance types whose sessions receive the permission: `delegated`, `autonomous`, or both.
+	// InstanceTypes is instance types whose sessions receive the permission: any of `delegated`, `autonomous`, and `anonymous`.
 	InstanceTypes []AgentBlueprintUpdatedDataScopedPermissionInstanceTypes `json:"instance_types"`
 }
 
@@ -2674,6 +2847,62 @@ type AgentBlueprintUpdatedDataInvocableAs struct {
 
 // AgentBlueprintUpdatedDataSessionSetting is an alias for AgentBlueprintCreatedDataSessionSetting.
 type AgentBlueprintUpdatedDataSessionSetting = AgentBlueprintCreatedDataSessionSetting
+
+// AgentIdentityDeleted represents an agent identity deleted.
+type AgentIdentityDeleted struct {
+	// Object distinguishes the Event object.
+	Object string `json:"object"`
+	// ID is unique identifier for the event.
+	ID    string `json:"id"`
+	Event string `json:"event"`
+	// Data is the event payload.
+	Data *AgentIdentityDeletedData `json:"data"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string        `json:"created_at"`
+	Context   *EventContext `json:"context,omitempty"`
+}
+
+// AgentIdentityDeletedData the event payload.
+type AgentIdentityDeletedData struct {
+	// Object distinguishes the agent identity object.
+	Object string `json:"object"`
+	// ID is the ID of the agent identity that was deleted. This includes identities that were kept as tombstones after a merge.
+	ID string `json:"id"`
+	// EnvironmentID is the ID of the environment the identity belonged to.
+	EnvironmentID string `json:"environment_id"`
+	// DeletedAt is the timestamp when the agent identity was deleted.
+	DeletedAt string `json:"deleted_at"`
+}
+
+// AgentIdentityMerged represents an agent identity merged.
+type AgentIdentityMerged struct {
+	// Object distinguishes the Event object.
+	Object string `json:"object"`
+	// ID is unique identifier for the event.
+	ID    string `json:"id"`
+	Event string `json:"event"`
+	// Data is the event payload.
+	Data *AgentIdentityMergedData `json:"data"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string        `json:"created_at"`
+	Context   *EventContext `json:"context,omitempty"`
+}
+
+// AgentIdentityMergedData the event payload.
+type AgentIdentityMergedData struct {
+	// Object distinguishes the agent identity merge object.
+	Object string `json:"object"`
+	// FromAgentIdentityID is the ID of the agent identity that was merged away. It is kept as a tombstone and no longer takes registrations.
+	FromAgentIdentityID string `json:"from_agent_identity_id"`
+	// ToAgentIdentityID is the ID of the surviving agent identity.
+	ToAgentIdentityID string `json:"to_agent_identity_id"`
+	// AgentRegistrationID is the ID of the agent registration whose claim caused the merge. It now belongs to the surviving identity.
+	AgentRegistrationID string `json:"agent_registration_id"`
+	// EnvironmentID is the ID of the environment both identities belong to.
+	EnvironmentID string `json:"environment_id"`
+	// MergedAt is the timestamp when the identities were merged.
+	MergedAt string `json:"merged_at"`
+}
 
 // AgentInstanceCreated represents an agent instance created.
 type AgentInstanceCreated struct {
@@ -2701,7 +2930,7 @@ type AgentInstanceCreatedData struct {
 	OrganizationID string `json:"organization_id"`
 	// OrganizationMembershipID is the organization membership the instance acts on behalf of; `null` for an autonomous instance.
 	OrganizationMembershipID *string `json:"organization_membership_id"`
-	// Type is whether the instance acts on behalf of a user (`delegated`) or as itself within an organization (`autonomous`).
+	// Type is whether the instance acts on behalf of a user (`delegated`), as itself within an organization (`autonomous`), or for no user through an unclaimed agent registration (`anonymous`).
 	Type AgentInstanceCreatedDataType `json:"type"`
 	// CreatedAt is the timestamp when the agent instance was created.
 	CreatedAt string `json:"created_at"`
@@ -2735,7 +2964,7 @@ type AgentInstanceDeletedData struct {
 	OrganizationID string `json:"organization_id"`
 	// OrganizationMembershipID is the organization membership the instance acts on behalf of; `null` for an autonomous instance.
 	OrganizationMembershipID *string `json:"organization_membership_id"`
-	// Type is whether the instance acts on behalf of a user (`delegated`) or as itself within an organization (`autonomous`).
+	// Type is whether the instance acts on behalf of a user (`delegated`), as itself within an organization (`autonomous`), or for no user through an unclaimed agent registration (`anonymous`).
 	Type AgentInstanceDeletedDataType `json:"type"`
 	// CreatedAt is the timestamp when the agent instance was created.
 	CreatedAt string `json:"created_at"`
@@ -2871,6 +3100,10 @@ type AgentRegistrationClaimCompletedData struct {
 	AgentRegistrationID string `json:"agent_registration_id"`
 	// OrganizationID is the ID of the organization the registration belongs to.
 	OrganizationID *string `json:"organization_id,omitempty"`
+	// AgentIdentityID is the ID of the agent identity the registration belongs to after the claim.
+	AgentIdentityID *string `json:"agent_identity_id,omitempty"`
+	// AgentIdentityMerged is whether this claim merged the registration's agent identity into an existing identity that already owned the claim email. When `true`, an `agent.identity.merged` event is also emitted.
+	AgentIdentityMerged *bool `json:"agent_identity_merged,omitempty"`
 	// CompletedByAttemptID is the ID of the claim attempt that completed the claim.
 	CompletedByAttemptID string `json:"completed_by_attempt_id"`
 	// ClaimedBy is the user who completed the claim.
@@ -2960,7 +3193,7 @@ type AgentRegistrationCredentialIssuedData struct {
 	// AgentRegistrationID is the ID of the agent registration.
 	AgentRegistrationID string `json:"agent_registration_id"`
 	// Detail is details of the issued credential.
-	Detail *AgentRegistrationCredentialIssuedDataDetail `json:"detail"`
+	Detail *AgentRegistrationCredentialIssuedDataDetailUnion `json:"detail"`
 	// CreatedAt is the timestamp when the credential was issued.
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is the timestamp when the credential was last updated.
@@ -2972,11 +3205,7 @@ type AgentRegistrationCredentialIssuedDataDetail struct {
 	// Kind is the kind of credential issued.
 	Kind string `json:"kind"`
 	// APIKeyID is the ID of the issued API key.
-	APIKeyID *string `json:"api_key_id,omitempty"`
-	// Jti is the JWT ID of the issued access token.
-	Jti *string `json:"jti,omitempty"`
-	// ExpiresAt is the timestamp when the access token expires.
-	ExpiresAt *interface{} `json:"expires_at,omitempty"`
+	APIKeyID string `json:"api_key_id"`
 }
 
 // AccessTokenAgentRegistrationCredentialIssuedDataDetail represents an access token agent registration credential issued data detail.
@@ -3105,7 +3334,7 @@ type APIKeyCreatedData struct {
 	// ID is unique identifier of the API key.
 	ID string `json:"id"`
 	// Owner is the owner of the API key.
-	Owner *APIKeyCreatedDataOwner `json:"owner"`
+	Owner *APIKeyCreatedDataOwnerUnion `json:"owner"`
 	// Name is the name of the API key.
 	Name string `json:"name"`
 	// ObfuscatedValue is the obfuscated value of the API key.
@@ -3128,8 +3357,6 @@ type APIKeyCreatedDataOwner struct {
 	Type string `json:"type"`
 	// ID is the unique identifier of the API key owner.
 	ID string `json:"id"`
-	// OrganizationID is the unique identifier of the organization the API key belongs to.
-	OrganizationID *string `json:"organization_id,omitempty"`
 }
 
 // UserAPIKeyCreatedDataOwner represents a user api key created data owner.
@@ -3163,7 +3390,7 @@ type APIKeyRevokedData struct {
 	// ID is unique identifier of the API key.
 	ID string `json:"id"`
 	// Owner is the owner of the API key.
-	Owner *APIKeyRevokedDataOwner `json:"owner"`
+	Owner *APIKeyRevokedDataOwnerUnion `json:"owner"`
 	// Name is the name of the API key.
 	Name string `json:"name"`
 	// ObfuscatedValue is the obfuscated value of the API key.
@@ -3180,8 +3407,14 @@ type APIKeyRevokedData struct {
 	UpdatedAt string `json:"updated_at"`
 }
 
-// APIKeyRevokedDataOwner is an alias for APIKeyCreatedDataOwner.
-type APIKeyRevokedDataOwner = APIKeyCreatedDataOwner
+// The following types are structurally identical to APIKeyCreatedDataOwner.
+type (
+	APIKeyRevokedDataOwner           = APIKeyCreatedDataOwner
+	APIKeyUpdatedDataOwner           = APIKeyCreatedDataOwner
+	OrganizationAPIKeyWithValueOwner = APIKeyCreatedDataOwner
+	OrganizationAPIKeyOwner          = APIKeyCreatedDataOwner
+	APIKeyOwner                      = APIKeyCreatedDataOwner
+)
 
 // UserAPIKeyRevokedDataOwner is an alias for UserAPIKeyCreatedDataOwner.
 type UserAPIKeyRevokedDataOwner = UserAPIKeyCreatedDataOwner
@@ -3207,7 +3440,7 @@ type APIKeyUpdatedData struct {
 	// ID is unique identifier of the API key.
 	ID string `json:"id"`
 	// Owner is the owner of the API key.
-	Owner *APIKeyUpdatedDataOwner `json:"owner"`
+	Owner *APIKeyUpdatedDataOwnerUnion `json:"owner"`
 	// Name is the name of the API key.
 	Name string `json:"name"`
 	// ObfuscatedValue is the obfuscated value of the API key.
@@ -3226,9 +3459,6 @@ type APIKeyUpdatedData struct {
 	PreviousAttributes *APIKeyUpdatedDataPreviousAttribute `json:"previous_attributes"`
 }
 
-// APIKeyUpdatedDataOwner is an alias for APIKeyCreatedDataOwner.
-type APIKeyUpdatedDataOwner = APIKeyCreatedDataOwner
-
 // UserAPIKeyUpdatedDataOwner is an alias for UserAPIKeyCreatedDataOwner.
 type UserAPIKeyUpdatedDataOwner = UserAPIKeyCreatedDataOwner
 
@@ -3236,6 +3466,212 @@ type UserAPIKeyUpdatedDataOwner = UserAPIKeyCreatedDataOwner
 type APIKeyUpdatedDataPreviousAttribute struct {
 	// ExpiresAt is the previous timestamp when the API Key expired. Null means the key did not expire.
 	ExpiresAt *string `json:"expires_at"`
+}
+
+// ApplicationClientAccessDenied represents an application client access denied.
+type ApplicationClientAccessDenied struct {
+	// Object distinguishes the Event object.
+	Object string `json:"object"`
+	// ID is unique identifier for the event.
+	ID    string `json:"id"`
+	Event string `json:"event"`
+	// Data is the event payload.
+	Data *ApplicationClientAccessDeniedData `json:"data"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string        `json:"created_at"`
+	Context   *EventContext `json:"context,omitempty"`
+}
+
+// ApplicationClientAccessDeniedData the event payload.
+type ApplicationClientAccessDeniedData struct {
+	// ClientID is the client ID of the application that was refused. For a client identified by a metadata document URL, the client ID is that URL.
+	ClientID string `json:"client_id"`
+	// ClientName is the name of the application that was refused.
+	ClientName string `json:"client_name"`
+	// ClientKind is how the client came to be known: `cimd` for a client identified by a metadata document URL, `dcr` for a dynamically registered client, and `customer_application` for an application registered in WorkOS.
+	ClientKind string `json:"client_kind"`
+	// ProtectedResourceID is the ID of the protected resource that refused the client.
+	ProtectedResourceID string `json:"protected_resource_id"`
+	// Point is where the client was refused: `authorize` for an authorization request, `authorization_code` for an authorization code exchange, and `jwt_bearer` or `claude_id_jag` for a token exchange.
+	Point string `json:"point"`
+	// AllowedClients is which clients the protected resource admitted when it refused this one: `any`, `verified`, `specific`, or `verified_or_specific`. `any` appears only with the reason `disallowed`.
+	AllowedClients string `json:"allowed_clients"`
+	// Reason is why the protected resource refused the client, read together with `allowed_clients`: `disallowed`, `no_document_url`, `not_listed`, or `not_verified`. `disallowed` says the environment's trusted client list holds the client as disallowed, which refuses it whatever `allowed_clients` is.
+	Reason string `json:"reason"`
+	// KnownClientFamily is the slug of the family the known client list holds the client in, whether or not that family is verified. `null` when the list does not hold the client or was not consulted.
+	KnownClientFamily *string `json:"known_client_family"`
+}
+
+// ApplicationGrantCreated represents an application grant created.
+type ApplicationGrantCreated struct {
+	// Object distinguishes the Event object.
+	Object string `json:"object"`
+	// ID is unique identifier for the event.
+	ID    string `json:"id"`
+	Event string `json:"event"`
+	// Data is the event payload.
+	Data *ApplicationGrantCreatedData `json:"data"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string        `json:"created_at"`
+	Context   *EventContext `json:"context,omitempty"`
+}
+
+// ApplicationGrantCreatedData the event payload.
+type ApplicationGrantCreatedData struct {
+	// Object distinguishes the application grant object.
+	Object string `json:"object"`
+	// ID is unique identifier of the application grant.
+	ID string `json:"id"`
+	// ApplicationID is the application the grant was issued to.
+	ApplicationID string `json:"application_id"`
+	// ApplicationActor is the application actor that holds the grant.
+	ApplicationActor *ApplicationGrantCreatedDataApplicationActor `json:"application_actor"`
+	// Kind is how the grant was obtained.
+	Kind ApplicationGrantCreatedDataKind `json:"kind"`
+	// OrganizationID is the application actor's organization: the membership's organization for `organization_membership` actors, the application's organization for `application` actors, and `null` for `user` and `agent` actors.
+	OrganizationID *string `json:"organization_id"`
+	// ApplicationConsentID is the consent the grant was issued under; `null` for kinds without a consent.
+	ApplicationConsentID *string `json:"application_consent_id"`
+	// ApplicationAuthorization is the authorization the application presented to obtain the grant. Exactly one source ID, the one `kind` names, is set.
+	ApplicationAuthorization *ApplicationGrantCreatedDataApplicationAuthorization `json:"application_authorization"`
+	// AuthkitOAuthResource is the OAuth resource that tokens issued under the grant are for.
+	AuthkitOAuthResource *ApplicationGrantCreatedDataAuthkitOAuthResource `json:"authkit_oauth_resource"`
+	// Scopes is the scopes the grant currently holds: OIDC scopes plus permission slugs.
+	Scopes []string `json:"scopes"`
+	// RevokedAt is timestamp when the grant was revoked; `null` if it has not been revoked.
+	RevokedAt *string `json:"revoked_at"`
+	// CreatedAt is the timestamp when the grant was created.
+	CreatedAt string `json:"created_at"`
+	// UpdatedAt is the timestamp when the grant was last updated.
+	UpdatedAt string `json:"updated_at"`
+}
+
+// ApplicationGrantCreatedDataApplicationActor the application actor that holds the grant.
+type ApplicationGrantCreatedDataApplicationActor struct {
+	// ID is unique identifier of the application actor.
+	ID string `json:"id"`
+	// Kind is the kind of principal the application actor represents.
+	Kind ApplicationGrantCreatedDataApplicationActorKind `json:"kind"`
+	// UserID is the user the actor represents; `null` for application and agent actors.
+	UserID *string `json:"user_id"`
+	// OrganizationMembershipID is the organization membership the actor represents; `null` unless `kind` is `organization_membership`.
+	OrganizationMembershipID *string `json:"organization_membership_id"`
+	// AgentInstanceID is the agent instance the actor represents; `null` unless `kind` is `agent`.
+	AgentInstanceID *string `json:"agent_instance_id"`
+}
+
+// ApplicationGrantCreatedDataApplicationAuthorization the authorization the application presented to obtain the grant. Exactly one source ID, the one `kind` names, is set.
+type ApplicationGrantCreatedDataApplicationAuthorization struct {
+	// ID is unique identifier of the authorization the application presented to obtain the grant.
+	ID string `json:"id"`
+	// Kind is the kind of authorization the application presented.
+	Kind ApplicationGrantCreatedDataApplicationAuthorizationKind `json:"kind"`
+	// AuthkitAuthorizationCodeID is the authorization code exchanged; `null` unless `kind` is `authorization_code`.
+	AuthkitAuthorizationCodeID *string `json:"authkit_authorization_code_id"`
+	// DeviceAuthorizationID is the device authorization completed; `null` unless `kind` is `device_code`.
+	DeviceAuthorizationID *string `json:"device_authorization_id"`
+	// SessionRefreshTokenID is the refresh token presented; `null` unless `kind` is `legacy_refresh_token`.
+	SessionRefreshTokenID *string `json:"session_refresh_token_id"`
+	// ConnectionID is the connection the user signed in through; `null` unless `kind` is `idp_connection`.
+	ConnectionID *string `json:"connection_id"`
+	// IssuerTrustID is the trusted issuer whose assertion was presented; `null` unless `kind` is `issuer_trust`.
+	IssuerTrustID *string `json:"issuer_trust_id"`
+	// ApplicationCredentialID is the client credential presented; `null` unless `kind` is `client_credential`.
+	ApplicationCredentialID *string `json:"application_credential_id"`
+	// ParentApplicationGrantID is the grant whose token was exchanged; `null` unless `kind` is `token_exchange`.
+	ParentApplicationGrantID *string `json:"parent_application_grant_id"`
+	// SessionID is the user session presented; `null` unless `kind` is `session`.
+	SessionID *string `json:"session_id"`
+	// WorkOSAPIKeyID is the WorkOS API key presented; `null` unless `kind` is `workos_api_key`.
+	WorkOSAPIKeyID *string `json:"workos_api_key_id"`
+	// AgentRegistrationID is the agent registration presented; `null` unless `kind` is `agent_registration`. Absent from events recorded before agent registrations could authorize grants.
+	AgentRegistrationID *string `json:"agent_registration_id,omitempty"`
+}
+
+// ApplicationGrantCreatedDataAuthkitOAuthResource the OAuth resource that tokens issued under the grant are for.
+type ApplicationGrantCreatedDataAuthkitOAuthResource struct {
+	// ID is unique identifier of the OAuth resource.
+	ID string `json:"id"`
+	// Kind is whether the resource is customer-registered, the environment itself, or an unregistered audience.
+	Kind ApplicationGrantCreatedDataAuthkitOAuthResourceKind `json:"kind"`
+	// URI is the URI of the resource.
+	URI string `json:"uri"`
+}
+
+// ApplicationGrantDownscoped represents an application grant downscoped.
+type ApplicationGrantDownscoped struct {
+	// Object distinguishes the Event object.
+	Object string `json:"object"`
+	// ID is unique identifier for the event.
+	ID    string `json:"id"`
+	Event string `json:"event"`
+	// Data is the event payload.
+	Data *ApplicationGrantDownscopedData `json:"data"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string        `json:"created_at"`
+	Context   *EventContext `json:"context,omitempty"`
+}
+
+// ApplicationGrantDownscopedData the event payload.
+type ApplicationGrantDownscopedData struct {
+	// Object distinguishes the application grant object.
+	Object string `json:"object"`
+	// ID is unique identifier of the application grant.
+	ID string `json:"id"`
+	// Kind is how the grant was obtained.
+	Kind ApplicationGrantDownscopedDataKind `json:"kind"`
+	// ApplicationID is the application the grant was issued to.
+	ApplicationID string `json:"application_id"`
+	// OrganizationID is the application actor's organization: the membership's organization for `organization_membership` actors, the application's organization for `application` actors, and `null` for `user` and `agent` actors.
+	OrganizationID *string `json:"organization_id"`
+	// ApplicationConsentID is the consent the grant was issued under; `null` for kinds without a consent.
+	ApplicationConsentID *string `json:"application_consent_id"`
+	// ApplicationActorID is the application actor that held the grant.
+	ApplicationActorID string `json:"application_actor_id"`
+	// ApplicationAuthorizationID is the authorization the application presented to obtain the grant.
+	ApplicationAuthorizationID string `json:"application_authorization_id"`
+	// AuthkitOAuthResourceID is the OAuth resource that tokens issued under the grant were for.
+	AuthkitOAuthResourceID string `json:"authkit_oauth_resource_id"`
+	// RemovedScopes is the permission slugs removed from the grant. Tokens issued under the grant no longer carry them.
+	RemovedScopes []string `json:"removed_scopes"`
+}
+
+// ApplicationGrantRevoked represents an application grant revoked.
+type ApplicationGrantRevoked struct {
+	// Object distinguishes the Event object.
+	Object string `json:"object"`
+	// ID is unique identifier for the event.
+	ID    string `json:"id"`
+	Event string `json:"event"`
+	// Data is the event payload.
+	Data *ApplicationGrantRevokedData `json:"data"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string        `json:"created_at"`
+	Context   *EventContext `json:"context,omitempty"`
+}
+
+// ApplicationGrantRevokedData the event payload.
+type ApplicationGrantRevokedData struct {
+	// Object distinguishes the application grant object.
+	Object string `json:"object"`
+	// ID is unique identifier of the application grant.
+	ID string `json:"id"`
+	// Kind is how the grant was obtained.
+	Kind ApplicationGrantRevokedDataKind `json:"kind"`
+	// ApplicationID is the application the grant was issued to.
+	ApplicationID string `json:"application_id"`
+	// OrganizationID is the application actor's organization: the membership's organization for `organization_membership` actors, the application's organization for `application` actors, and `null` for `user` and `agent` actors.
+	OrganizationID *string `json:"organization_id"`
+	// ApplicationConsentID is the consent the grant was issued under; `null` for kinds without a consent.
+	ApplicationConsentID *string `json:"application_consent_id"`
+	// RevokedAt is timestamp when the grant was revoked; `null` if it has not been revoked.
+	RevokedAt *string `json:"revoked_at"`
+	// ApplicationActorID is the application actor that held the grant.
+	ApplicationActorID string `json:"application_actor_id"`
+	// ApplicationAuthorizationID is the authorization the application presented to obtain the grant.
+	ApplicationAuthorizationID string `json:"application_authorization_id"`
+	// AuthkitOAuthResourceID is the OAuth resource that tokens issued under the grant were for.
+	AuthkitOAuthResourceID string `json:"authkit_oauth_resource_id"`
 }
 
 // ApplicationTokenExchangeFailed represents an application token exchange failed.
@@ -3258,8 +3694,14 @@ type ApplicationTokenExchangeFailedData struct {
 	GrantType string `json:"grant_type"`
 	// ClientID is the client ID of the application that made the token request.
 	ClientID string `json:"client_id"`
-	// Issuer is the issuer the presented token claims. It is not verified, and is `null` when the token could not be read.
+	// Issuer is the issuer the presented token claims. It is verified only when `signature_verified` is `true`, and is `null` when the token could not be read.
 	Issuer *string `json:"issuer"`
+	// UnverifiedEmail is the email address the presented token names. WorkOS has not verified it, and it is `null` when the token could not be read or names no email address.
+	UnverifiedEmail *string `json:"unverified_email,omitempty"`
+	// UnverifiedEmailDomain is the domain of the email address the presented token names. WorkOS has not verified the domain, and it is `null` when the token could not be read or names no email address.
+	UnverifiedEmailDomain *string `json:"unverified_email_domain,omitempty"`
+	// SignatureVerified is whether the signature of the presented token was verified before the exchange failed.
+	SignatureVerified *bool `json:"signature_verified,omitempty"`
 	// Error is why the token exchange failed.
 	Error *ApplicationTokenExchangeFailedDataError `json:"error"`
 }
@@ -4265,12 +4707,12 @@ type DsyncGroupUpdatedData struct {
 	// Name is the name of the Directory Group.
 	Name string `json:"name"`
 	// RawAttributes is the raw attributes received from the directory provider.
-	RawAttributes map[string]interface{} `json:"raw_attributes,omitempty"`
+	RawAttributes map[string]interface{} `json:"raw_attributes,omitzero"`
 	// CreatedAt is an ISO 8601 timestamp.
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is an ISO 8601 timestamp.
 	UpdatedAt          string                 `json:"updated_at"`
-	PreviousAttributes map[string]interface{} `json:"previous_attributes,omitempty"`
+	PreviousAttributes map[string]interface{} `json:"previous_attributes,omitzero"`
 }
 
 // DsyncTokenCreated represents a dsync token created.
@@ -4426,7 +4868,7 @@ type DsyncUserUpdatedData struct {
 	// Emails is a list of email addresses for the user.
 	//
 	// Deprecated: this field is deprecated.
-	Emails []*DsyncUserUpdatedDataEmail `json:"emails,omitempty"`
+	Emails []*DsyncUserUpdatedDataEmail `json:"emails,omitzero"`
 	// JobTitle is the job title of the user.
 	//
 	// Deprecated: this field is deprecated.
@@ -4445,12 +4887,12 @@ type DsyncUserUpdatedData struct {
 	CustomAttributes map[string]interface{} `json:"custom_attributes"`
 	Role             *SlimRole              `json:"role,omitempty"`
 	// Roles is all roles assigned to the user.
-	Roles []*SlimRole `json:"roles,omitempty"`
+	Roles []*SlimRole `json:"roles,omitzero"`
 	// CreatedAt is an ISO 8601 timestamp.
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is an ISO 8601 timestamp.
 	UpdatedAt          string                 `json:"updated_at"`
-	PreviousAttributes map[string]interface{} `json:"previous_attributes,omitempty"`
+	PreviousAttributes map[string]interface{} `json:"previous_attributes,omitzero"`
 }
 
 // DsyncUserUpdatedDataEmail is an alias for DirectoryUserEmail.
@@ -4810,7 +5252,7 @@ type FeatureFlagsFlagUpdatedContextPreviousAttributeData struct {
 	// Description is the previous description of the flag.
 	Description *string `json:"description,omitempty"`
 	// Tags is the previous tags of the flag.
-	Tags []string `json:"tags,omitempty"`
+	Tags []string `json:"tags,omitzero"`
 	// Owner is the previous owner of the flag, or `null` if it had none.
 	Owner *FeatureFlagsFlagUpdatedContextPreviousAttributeDataOwner `json:"owner,omitempty"`
 	// Enabled is whether the flag was previously enabled.
@@ -5196,7 +5638,7 @@ type FlagUpdatedContextPreviousAttributeData struct {
 	// Description is the previous description of the flag.
 	Description *string `json:"description,omitempty"`
 	// Tags is the previous tags of the flag.
-	Tags []string `json:"tags,omitempty"`
+	Tags []string `json:"tags,omitzero"`
 	// Owner is the previous owner of the flag, or `null` if it had none.
 	Owner *FlagUpdatedContextPreviousAttributeDataOwner `json:"owner,omitempty"`
 	// Enabled is whether the flag was previously enabled.
@@ -5883,7 +6325,7 @@ type OrganizationMembershipCreatedData struct {
 	// Role is the role associated with the membership.
 	Role *SlimRole `json:"role"`
 	// Roles is the roles associated with the membership.
-	Roles []*SlimRole `json:"roles,omitempty"`
+	Roles []*SlimRole `json:"roles,omitzero"`
 	// CustomAttributes is custom attributes associated with the membership.
 	CustomAttributes map[string]interface{} `json:"custom_attributes"`
 	// DirectoryManaged is whether the membership is managed by a directory sync provider.
@@ -5923,7 +6365,7 @@ type OrganizationMembershipDeletedData struct {
 	// Role is the role associated with the membership.
 	Role *SlimRole `json:"role"`
 	// Roles is the roles associated with the membership.
-	Roles []*SlimRole `json:"roles,omitempty"`
+	Roles []*SlimRole `json:"roles,omitzero"`
 	// CustomAttributes is custom attributes associated with the membership.
 	CustomAttributes map[string]interface{} `json:"custom_attributes"`
 	// DirectoryManaged is whether the membership is managed by a directory sync provider.
@@ -5963,7 +6405,7 @@ type OrganizationMembershipUpdatedData struct {
 	// Role is the role associated with the membership.
 	Role *SlimRole `json:"role"`
 	// Roles is the roles associated with the membership.
-	Roles []*SlimRole `json:"roles,omitempty"`
+	Roles []*SlimRole `json:"roles,omitzero"`
 	// CustomAttributes is custom attributes associated with the membership.
 	CustomAttributes map[string]interface{} `json:"custom_attributes"`
 	// DirectoryManaged is whether the membership is managed by a directory sync provider.
@@ -6360,6 +6802,48 @@ type PipesConnectedAccountReauthorizationNeeded struct {
 	Context   *EventContext `json:"context,omitempty"`
 }
 
+// ProtectedResourceCreated represents a protected resource created.
+type ProtectedResourceCreated struct {
+	// Object distinguishes the Event object.
+	Object string `json:"object"`
+	// ID is unique identifier for the event.
+	ID    string `json:"id"`
+	Event string `json:"event"`
+	// Data is the event payload.
+	Data *ProtectedResource `json:"data"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string        `json:"created_at"`
+	Context   *EventContext `json:"context,omitempty"`
+}
+
+// ProtectedResourceDeleted represents a protected resource deleted.
+type ProtectedResourceDeleted struct {
+	// Object distinguishes the Event object.
+	Object string `json:"object"`
+	// ID is unique identifier for the event.
+	ID    string `json:"id"`
+	Event string `json:"event"`
+	// Data is the event payload.
+	Data *ProtectedResource `json:"data"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string        `json:"created_at"`
+	Context   *EventContext `json:"context,omitempty"`
+}
+
+// ProtectedResourceUpdated represents a protected resource updated.
+type ProtectedResourceUpdated struct {
+	// Object distinguishes the Event object.
+	Object string `json:"object"`
+	// ID is unique identifier for the event.
+	ID    string `json:"id"`
+	Event string `json:"event"`
+	// Data is the event payload.
+	Data *ProtectedResource `json:"data"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string        `json:"created_at"`
+	Context   *EventContext `json:"context,omitempty"`
+}
+
 // RadarChallengeCreated represents a radar challenge created.
 type RadarChallengeCreated struct {
 	// Object distinguishes the Event object.
@@ -6497,7 +6981,7 @@ type RoleCreatedData struct {
 	// ResourceTypeSlug is the slug of the resource type the role applies to.
 	ResourceTypeSlug string `json:"resource_type_slug"`
 	// Permissions is the permissions granted by the role.
-	Permissions []string `json:"permissions,omitempty"`
+	Permissions []string `json:"permissions,omitzero"`
 	// CreatedAt is an ISO 8601 timestamp.
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is an ISO 8601 timestamp.
@@ -7047,6 +7531,22 @@ type WaitlistUserDenied struct {
 	Context   *EventContext `json:"context,omitempty"`
 }
 
+// LogoutURI represents a logout uri.
+type LogoutURI struct {
+	// Object is the object type.
+	Object string `json:"object"`
+	// ID is the ID of the logout URI.
+	ID string `json:"id"`
+	// URI is the logout URI.
+	URI string `json:"uri"`
+	// Default is whether this is the default logout URI. Users are redirected to the default when a logout request does not name another allowed logout URI.
+	Default bool `json:"default"`
+	// CreatedAt is the timestamp when the logout URI was created.
+	CreatedAt string `json:"created_at"`
+	// UpdatedAt is the timestamp when the logout URI was last updated.
+	UpdatedAt string `json:"updated_at"`
+}
+
 // Flag represents a flag.
 type Flag struct {
 	// Object distinguishes the Feature Flag object.
@@ -7307,7 +7807,7 @@ type ConnectedAccount struct {
 	// ClientSecretLast4 is the last four characters of the client secret supplied for this connection, or `null` when it can't be read. Only present when `auth_method` is `client_credentials`.
 	ClientSecretLast4 *string `json:"client_secret_last_4,omitempty"`
 	// Config is the connection-level configuration values stored for this connection — the fields the provider declares at `installation` scope, excluding secret and undeclared fields. Returned for every authentication method; empty when no stored values can be disclosed.
-	Config map[string]string `json:"config,omitempty"`
+	Config map[string]string `json:"config,omitzero"`
 	// State is the state of the connected account:
 	// - `connected`: The connection is active and tokens are valid.
 	// - `needs_reauthorization`: The user needs to reauthorize the connection, typically because required scopes have changed. `state_reason` explains why when WorkOS invalidated the connection itself.
@@ -7324,7 +7824,7 @@ type ConnectedAccount struct {
 	// UpdatedAt is the timestamp when the connection was last updated.
 	UpdatedAt string `json:"updated_at"`
 	// Warnings is non-blocking warnings about an explicitly supplied label. Only writes return it, and only when another connection already uses the label; reads omit it.
-	Warnings []*ConnectedAccountWarning `json:"warnings,omitempty"`
+	Warnings []*ConnectedAccountWarning `json:"warnings,omitzero"`
 }
 
 // DataIntegrationFinishConnectionResponse represents a data integration finish connection response.
@@ -7398,10 +7898,10 @@ type DataIntegrationVendedCredential struct {
 	AuthMethod    DataIntegrationVendedCredentialAuthMethod `json:"auth_method"`
 	Value         string                                    `json:"value"`
 	ExpiresAt     *string                                   `json:"expires_at,omitempty"`
-	Scopes        []string                                  `json:"scopes,omitempty"`
-	MissingScopes []string                                  `json:"missing_scopes,omitempty"`
+	Scopes        []string                                  `json:"scopes,omitzero"`
+	MissingScopes []string                                  `json:"missing_scopes,omitzero"`
 	// Metadata is non-sensitive fields captured from the provider token response (e.g. Salesforce `instance_url`), as configured for the provider. Captured on OAuth code exchange and refresh, and on each `client_credentials` mint. A field a later OAuth refresh omits keeps its stored value. Present for `oauth` and `client_credentials` credentials; absent for `api_key`.
-	Metadata map[string]interface{} `json:"metadata,omitempty"`
+	Metadata map[string]interface{} `json:"metadata,omitzero"`
 	// Config is provider-declared, non-secret config from the installation snapshot, with current defaults for unset fields. Includes both integration- and installation-scope fields; omits undeclared fields and fields marked secret. Use these values to address a per-tenant host, such as Snowflake's `account` or Zendesk's `subdomain`. Empty when no values are disclosable. Changes to integration or organization pins require reconnecting or explicitly rebinding the connection. Defaults are live and can differ from a cached token's audience until refresh or re-mint.
 	Config map[string]string `json:"config"`
 }
@@ -7501,6 +8001,38 @@ type PortalLinkResponse struct {
 	Link string `json:"link"`
 }
 
+// AuthkitOAuthResource represents an authkit OAuth resource.
+type AuthkitOAuthResource struct {
+	// Object is the object type.
+	Object string `json:"object"`
+	// ID is the ID of the MCP resource indicator.
+	ID string `json:"id"`
+	// URI is the resource URI.
+	URI string `json:"uri"`
+	// Default is whether this is the default MCP resource indicator for the environment.
+	Default bool `json:"default"`
+	// CreatedAt is the timestamp when the MCP resource indicator was created.
+	CreatedAt string `json:"created_at"`
+	// UpdatedAt is the timestamp when the MCP resource indicator was last updated.
+	UpdatedAt string `json:"updated_at"`
+}
+
+// ProtectedResourcePermission represents a protected resource permission.
+type ProtectedResourcePermission struct {
+	// Object is the Protected Resource Permission object.
+	Object string `json:"object"`
+	// PermissionID is the unique ID of the linked Permission.
+	PermissionID string `json:"permission_id"`
+	// PermissionSlug is the slug of the linked Permission.
+	PermissionSlug string `json:"permission_slug"`
+	// Kind is how the Permission is granted: `static` grants it to every caller of the Protected Resource; `rbac` grants it only to callers whose roles include it.
+	Kind ProtectedResourcePermissionKind `json:"kind"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string `json:"created_at"`
+	// UpdatedAt is an ISO 8601 timestamp.
+	UpdatedAt string `json:"updated_at"`
+}
+
 // RadarChallenge represents a radar challenge.
 type RadarChallenge struct {
 	// Object distinguishes the Radar Challenge object.
@@ -7583,11 +8115,11 @@ type RadarDetectionBotDetectionDetails struct {
 	// DecidedBy is the signal that determined the verdict.
 	DecidedBy *RadarDetectionBotDetectionDetailsDecidedBy `json:"decided_by,omitempty"`
 	// IPRisk is why the IP address is risky.
-	IPRisk []RadarDetectionBotDetectionDetailsIPRisk `json:"ip_risk,omitempty"`
+	IPRisk []RadarDetectionBotDetectionDetailsIPRisk `json:"ip_risk,omitzero"`
 	// EmailPattern is why the email address looks suspicious.
-	EmailPattern []RadarDetectionBotDetectionDetailsEmailPattern `json:"email_pattern,omitempty"`
+	EmailPattern []RadarDetectionBotDetectionDetailsEmailPattern `json:"email_pattern,omitzero"`
 	// BrowserSignals is why the browser looks automated.
-	BrowserSignals []RadarDetectionBotDetectionDetailsBrowserSignals `json:"browser_signals,omitempty"`
+	BrowserSignals []RadarDetectionBotDetectionDetailsBrowserSignals `json:"browser_signals,omitzero"`
 	// IPSignUps is recent sign-ups from this IP address.
 	IPSignUps *RadarDetectionIPSignUps `json:"ip_sign_ups,omitempty"`
 	// DomainSignUps is recent sign-ups from this email domain.
@@ -7610,9 +8142,9 @@ type RadarDetectionDomainProtectionsDetails struct {
 	// List is the list as it is now. `null` if the list has since been deleted.
 	List *RadarDetectionList `json:"list"`
 	// AlsoMatchedListIDs is the IDs of other lists the domain is on.
-	AlsoMatchedListIDs []string `json:"also_matched_list_ids,omitempty"`
+	AlsoMatchedListIDs []string `json:"also_matched_list_ids,omitzero"`
 	// AlsoMatchedLists is other lists the domain is on.
-	AlsoMatchedLists []*RadarDetectionList `json:"also_matched_lists,omitempty"`
+	AlsoMatchedLists []*RadarDetectionList `json:"also_matched_lists,omitzero"`
 	// MatchedDomain is the domain that matched the list.
 	MatchedDomain *string `json:"matched_domain,omitempty"`
 }
@@ -7871,22 +8403,6 @@ type RadarListEntryAlreadyPresentResponse struct {
 	Message string `json:"message"`
 }
 
-// AuthkitOAuthResource represents an authkit OAuth resource.
-type AuthkitOAuthResource struct {
-	// Object is the object type.
-	Object string `json:"object"`
-	// ID is the ID of the MCP resource indicator.
-	ID string `json:"id"`
-	// URI is the resource URI.
-	URI string `json:"uri"`
-	// Default is whether this is the default MCP resource indicator for the environment.
-	Default bool `json:"default"`
-	// CreatedAt is the timestamp when the MCP resource indicator was created.
-	CreatedAt string `json:"created_at"`
-	// UpdatedAt is the timestamp when the MCP resource indicator was last updated.
-	UpdatedAt string `json:"updated_at"`
-}
-
 // RedirectURI represents a redirect uri.
 type RedirectURI struct {
 	// Object is the object type.
@@ -8062,7 +8578,7 @@ type UserOrganizationMembership struct {
 	// OrganizationName is the name of the organization which the user belongs to.
 	OrganizationName *string `json:"organization_name,omitempty"`
 	// CustomAttributes is an object containing IdP-sourced attributes from the linked [Directory User](https://workos.com/docs/reference/directory-sync/directory-user) or [SSO Profile](https://workos.com/docs/reference/sso/profile). Directory User attributes take precedence when both are linked.
-	CustomAttributes map[string]interface{} `json:"custom_attributes,omitempty"`
+	CustomAttributes map[string]interface{} `json:"custom_attributes,omitzero"`
 	// CreatedAt is an ISO 8601 timestamp.
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is an ISO 8601 timestamp.
@@ -8249,7 +8765,7 @@ type WaitlistEntry struct {
 	// ApprovedAt is the timestamp when the entry was approved, or null if not yet approved.
 	ApprovedAt *string `json:"approved_at"`
 	// AdditionalFields is additional fields submitted when the user joined the waitlist. Values are user-provided — treat them as untrusted input when rendering or exporting.
-	AdditionalFields map[string]string `json:"additional_fields,omitempty"`
+	AdditionalFields map[string]string `json:"additional_fields,omitzero"`
 	// WaitlistID is the unique ID of the waitlist the entry belongs to.
 	WaitlistID *string `json:"waitlist_id,omitempty"`
 	// CreatedAt is an ISO 8601 timestamp.
@@ -8268,8 +8784,8 @@ type WebhookEndpoint struct {
 	ID string `json:"id"`
 	// EndpointURL is the URL to which webhooks are sent.
 	EndpointURL string `json:"endpoint_url"`
-	// Secret is the secret used to sign webhook payloads.
-	Secret string `json:"secret"`
+	// Secret is the secret used to sign webhook payloads. A scoped API key receives it only in the response that creates the endpoint.
+	Secret *string `json:"secret,omitempty"`
 	// Status is whether the Webhook Endpoint is enabled or disabled.
 	Status WebhookEndpointStatus `json:"status"`
 	// Events is the events that the Webhook Endpoint is subscribed to.
@@ -8320,11 +8836,11 @@ type Profile struct {
 	// Role is the role assigned to the user within the organization, if applicable.
 	Role *SlimRole `json:"role,omitempty"`
 	// Roles is the roles assigned to the user within the organization, if applicable.
-	Roles []*SlimRole `json:"roles,omitempty"`
+	Roles []*SlimRole `json:"roles,omitzero"`
 	// Groups is the groups the user belongs to, as returned by the identity provider.
-	Groups []string `json:"groups,omitempty"`
+	Groups []string `json:"groups,omitzero"`
 	// CustomAttributes is custom attribute mappings defined for the connection, returned as key-value pairs.
-	CustomAttributes map[string]interface{} `json:"custom_attributes,omitempty"`
+	CustomAttributes map[string]interface{} `json:"custom_attributes,omitzero"`
 	// RawAttributes is the complete set of raw attributes returned by the identity provider.
 	RawAttributes map[string]interface{} `json:"raw_attributes"`
 }
@@ -8474,7 +8990,7 @@ type DataIntegrationsListResponseData struct {
 	// Scopes is the OAuth scopes configured for this provider, or `null` if none are configured.
 	Scopes []string `json:"scopes"`
 	// AuthMethods is the authentication methods supported by this provider (`oauth`, `api_key`, `client_credentials`, or a combination). Defaults to `["oauth"]` if absent.
-	AuthMethods []DataIntegrationsListResponseDataAuthMethods `json:"auth_methods,omitempty"`
+	AuthMethods []DataIntegrationsListResponseDataAuthMethods `json:"auth_methods,omitzero"`
 	// ConnectionOwner is who owns connections made through this provider: `user` for connections owned by individual users, or `organization` for a connection shared by every member of the organization. A provider row can exist before any connected account does.
 	ConnectionOwner DataIntegrationsListResponseDataConnectionOwner `json:"connection_owner"`
 	// Ownership is use `connection_owner` instead. Legacy spelling of the same value: `userland_user` corresponds to `connection_owner: "user"` and `organization` to `connection_owner: "organization"`.
@@ -8591,17 +9107,6 @@ type IssuerTrustListListMetadata struct {
 	After *string `json:"after"`
 }
 
-// OrganizationAPIKeyWithValueOwner is an alias for OrganizationAPIKeyOwner.
-type OrganizationAPIKeyWithValueOwner = OrganizationAPIKeyOwner
-
-// OrganizationAPIKeyOwner the entity that owns the API Key.
-type OrganizationAPIKeyOwner struct {
-	// Type is the type of the API Key owner.
-	Type string `json:"type"`
-	// ID is unique identifier of the API Key owner.
-	ID string `json:"id"`
-}
-
 // EventListListMetadata pagination cursor for navigating to the next page of results.
 type EventListListMetadata struct {
 	// After is an object ID that defines your place in the list. When the ID is not present, you are at the end of the list.
@@ -8635,7 +9140,7 @@ type UserOrganizationMembershipBaseListData struct {
 	// OrganizationName is the name of the organization which the user belongs to.
 	OrganizationName *string `json:"organization_name,omitempty"`
 	// CustomAttributes is an object containing IdP-sourced attributes from the linked [Directory User](https://workos.com/docs/reference/directory-sync/directory-user) or [SSO Profile](https://workos.com/docs/reference/sso/profile). Directory User attributes take precedence when both are linked.
-	CustomAttributes map[string]interface{} `json:"custom_attributes,omitempty"`
+	CustomAttributes map[string]interface{} `json:"custom_attributes,omitzero"`
 	// CreatedAt is an ISO 8601 timestamp.
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is an ISO 8601 timestamp.
@@ -8733,7 +9238,7 @@ type AuditLogSchemaTarget struct {
 	// Type is the type of the target resource.
 	Type string `json:"type"`
 	// Metadata is additional data associated with the event or entity.
-	Metadata map[string]interface{} `json:"metadata,omitempty"`
+	Metadata map[string]interface{} `json:"metadata,omitzero"`
 }
 
 // OrganizationAuthorizedConnectApplicationListData represents an organization authorized connect application list data.
@@ -8764,14 +9269,11 @@ type AuthorizedConnectApplicationListData struct {
 	Application   *ConnectApplication `json:"application"`
 }
 
-// APIKeyOwner is an alias for APIKeyCreatedDataOwner.
-type APIKeyOwner = APIKeyCreatedDataOwner
-
 // AgentBlueprintScopedPermission represents an agent blueprint scoped permission.
 type AgentBlueprintScopedPermission struct {
 	// Slug is slug of the permission.
 	Slug string `json:"slug"`
-	// InstanceTypes is instance types whose sessions receive the permission: `delegated`, `autonomous`, or both.
+	// InstanceTypes is instance types whose sessions receive the permission: any of `delegated`, `autonomous`, and `anonymous`.
 	InstanceTypes []AgentBlueprintScopedPermissionInstanceTypes `json:"instance_types"`
 }
 
@@ -8780,7 +9282,7 @@ type AgentBlueprintInvocableBy = AgentBlueprintCreatedDataInvocableBy
 
 // AgentBlueprintInvocableAs how sessions may be minted from this blueprint.
 type AgentBlueprintInvocableAs struct {
-	// InstanceTypes is instance types that may be minted from this blueprint: `delegated` and/or `autonomous`.
+	// InstanceTypes is instance types that may be minted from this blueprint: any of `delegated`, `autonomous`, and `anonymous`.
 	InstanceTypes []AgentBlueprintInvocableAsInstanceTypes `json:"instance_types"`
 }
 
@@ -8792,6 +9294,24 @@ type AgentBlueprintSessionSetting struct {
 	AccessTokenTtlSeconds int `json:"access_token_ttl_seconds"`
 	// RefreshTokenTtlSeconds is lifetime of each rotated refresh token in seconds.
 	RefreshTokenTtlSeconds int `json:"refresh_token_ttl_seconds"`
+}
+
+// ClaimViewResponseResource the resource the agent asks to access. Present when consent is required.
+type ClaimViewResponseResource struct {
+	// URI is the URI of the resource the agent asks to access.
+	URI string `json:"uri"`
+}
+
+// ClaimViewResponseAgentProfile represents a claim view response agent profile.
+type ClaimViewResponseAgentProfile struct {
+	// ID is the agent blueprint ID.
+	ID string `json:"id"`
+	// Name is the agent blueprint name.
+	Name string `json:"name"`
+	// PermissionsEnforcement is how the profile enforces its permissions.
+	PermissionsEnforcement ClaimViewResponseAgentProfilePermissionsEnforcement `json:"permissions_enforcement"`
+	// Permissions is permission slugs the user may grant.
+	Permissions []string `json:"permissions"`
 }
 
 // AgentRegistrationAgentIdentity the agent identity associated with this registration.
@@ -8832,22 +9352,22 @@ type UserConsentOptionChoice struct {
 type AgentBlueprintsCreateRequestPermission struct {
 	// Slug is slug of a permission in the environment.
 	Slug string `json:"slug"`
-	// InstanceTypes is instance types whose sessions receive the permission: `delegated`, `autonomous`, or both. Agent-delegated chaining and refreshes use the type of the presenting instance.
+	// InstanceTypes is instance types whose sessions receive the permission: any of `delegated`, `autonomous`, and `anonymous`. Agent-delegated chaining and refreshes use the type of the presenting instance.
 	InstanceTypes []AgentBlueprintsCreateRequestPermissionInstanceTypes `json:"instance_types"`
 }
 
 // AgentBlueprintsCreateRequestInvocableBy who may mint sessions from this blueprint.
 type AgentBlueprintsCreateRequestInvocableBy struct {
 	// RoleSlugs is role slugs whose members may mint user-delegated sessions from this blueprint. An empty list allows any member.
-	RoleSlugs []string `json:"role_slugs,omitempty"`
+	RoleSlugs []string `json:"role_slugs,omitzero"`
 	// OrganizationIDs is organizations in which sessions may be minted from this blueprint, enforced on user-delegated, autonomous, and agent-delegated mints. An empty list allows any organization in the environment.
-	OrganizationIDs []string `json:"organization_ids,omitempty"`
+	OrganizationIDs []string `json:"organization_ids,omitzero"`
 }
 
 // AgentBlueprintsCreateRequestInvocableAs how sessions may be minted from this blueprint.
 type AgentBlueprintsCreateRequestInvocableAs struct {
-	// InstanceTypes is instance types that may be minted from this blueprint: `delegated` (a user-delegated session, minted with a user access token) and/or `autonomous` (a session acting as the agent itself, minted with an agent registration credential). Agent-delegated chaining and refreshes are checked against the type of the presenting instance. Defaults to both.
-	InstanceTypes []AgentBlueprintsCreateRequestInvocableAsInstanceTypes `json:"instance_types,omitempty"`
+	// InstanceTypes is instance types that may be minted from this blueprint: `delegated` (a user-delegated session, minted with a user access token) and/or `autonomous` (a session acting as the agent itself, minted with an agent registration credential), and/or `anonymous` (a session for no user, from an unclaimed agent registration). Agent-delegated chaining and refreshes are checked against the type of the presenting instance. Defaults to `delegated` and `autonomous`.
+	InstanceTypes []AgentBlueprintsCreateRequestInvocableAsInstanceTypes `json:"instance_types,omitzero"`
 }
 
 // AgentBlueprintsCreateRequestSessionSetting token and session lifetimes for sessions minted from this blueprint.
@@ -8864,7 +9384,7 @@ type AgentBlueprintsCreateRequestSessionSetting struct {
 type AgentBlueprintsUpdateRequestPermission struct {
 	// Slug is slug of a permission in the environment.
 	Slug string `json:"slug"`
-	// InstanceTypes is instance types whose sessions receive the permission: `delegated`, `autonomous`, or both. Agent-delegated chaining and refreshes use the type of the presenting instance.
+	// InstanceTypes is instance types whose sessions receive the permission: any of `delegated`, `autonomous`, and `anonymous`. Agent-delegated chaining and refreshes use the type of the presenting instance.
 	InstanceTypes []AgentBlueprintsUpdateRequestPermissionInstanceTypes `json:"instance_types"`
 }
 
@@ -8873,8 +9393,8 @@ type AgentBlueprintsUpdateRequestInvocableBy = AgentBlueprintsCreateRequestInvoc
 
 // AgentBlueprintsUpdateRequestInvocableAs how sessions may be minted from this blueprint. Omitted lists are left unchanged.
 type AgentBlueprintsUpdateRequestInvocableAs struct {
-	// InstanceTypes is instance types that may be minted from this blueprint: `delegated` and/or `autonomous`. At least one is required; existing sessions of a removed type are refused at their next refresh.
-	InstanceTypes []AgentBlueprintsUpdateRequestInvocableAsInstanceTypes `json:"instance_types,omitempty"`
+	// InstanceTypes is instance types that may be minted from this blueprint: any of `delegated`, `autonomous`, and `anonymous`. At least one is required; existing sessions of a removed type are refused at their next refresh.
+	InstanceTypes []AgentBlueprintsUpdateRequestInvocableAsInstanceTypes `json:"instance_types,omitzero"`
 }
 
 // AgentBlueprintsUpdateRequestSessionSetting token and session lifetimes for sessions minted from this blueprint. Omitted fields are left unchanged.
@@ -8948,6 +9468,22 @@ type FeatureFlagOwner struct {
 	FirstName *string `json:"first_name"`
 	// LastName is the last name of the flag owner.
 	LastName *string `json:"last_name"`
+}
+
+// ProtectedResourcesCreateRequestPermission represents a protected resources create request permission.
+type ProtectedResourcesCreateRequestPermission struct {
+	// Slug is the slug of a Permission in the environment.
+	Slug string `json:"slug"`
+	// Kind is how the Permission is granted: `static` grants it to every caller of the Protected Resource; `rbac` grants it only to callers whose roles include it.
+	Kind ProtectedResourcesCreateRequestPermissionKind `json:"kind"`
+}
+
+// ProtectedResourcesLinkPermissionsRequestPermission represents a protected resources link permissions request permission.
+type ProtectedResourcesLinkPermissionsRequestPermission struct {
+	// Slug is the slug of a Permission in the environment.
+	Slug string `json:"slug"`
+	// Kind is how the Permission is granted: `static` grants it to every caller of the Protected Resource; `rbac` grants it only to callers whose roles include it.
+	Kind ProtectedResourcesLinkPermissionsRequestPermissionKind `json:"kind"`
 }
 
 // AuthorizationCodeSessionAuthenticateRequest represents an authorization code session authenticate request.
@@ -9252,7 +9788,7 @@ type OrganizationMembership struct {
 	// OrganizationName is the name of the organization which the user belongs to.
 	OrganizationName *string `json:"organization_name,omitempty"`
 	// CustomAttributes is an object containing IdP-sourced attributes from the linked [Directory User](https://workos.com/docs/reference/directory-sync/directory-user) or [SSO Profile](https://workos.com/docs/reference/sso/profile). Directory User attributes take precedence when both are linked.
-	CustomAttributes map[string]interface{} `json:"custom_attributes,omitempty"`
+	CustomAttributes map[string]interface{} `json:"custom_attributes,omitzero"`
 	// CreatedAt is an ISO 8601 timestamp.
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is an ISO 8601 timestamp.
@@ -9286,7 +9822,7 @@ type UserCreateResponse struct {
 	// ExternalID is the external ID of the user.
 	ExternalID *string `json:"external_id"`
 	// Metadata is object containing metadata key/value pairs associated with the user.
-	Metadata map[string]string `json:"metadata,omitempty"`
+	Metadata map[string]string `json:"metadata,omitzero"`
 	// LastSignInAt is the timestamp when the user last signed in.
 	LastSignInAt *string `json:"last_sign_in_at"`
 	// Locale is the user's preferred locale.
@@ -9328,7 +9864,7 @@ type EmailChangeConfirmationUser struct {
 	// ExternalID is the external ID of the user.
 	ExternalID *string `json:"external_id"`
 	// Metadata is object containing metadata key/value pairs associated with the user.
-	Metadata map[string]string `json:"metadata,omitempty"`
+	Metadata map[string]string `json:"metadata,omitzero"`
 	// LastSignInAt is the timestamp when the user last signed in.
 	LastSignInAt *string `json:"last_sign_in_at"`
 	// Locale is the user's preferred locale.
@@ -9444,7 +9980,7 @@ type DataIntegrationsListResponseDataConnectedAccount struct {
 	// ClientSecretLast4 is the last four characters of the client secret supplied for this connection, or `null` when it can't be read. Only present when `auth_method` is `client_credentials`.
 	ClientSecretLast4 *string `json:"client_secret_last_4,omitempty"`
 	// Config is the connection-level configuration values stored for this connection — the fields the provider declares at `installation` scope, excluding secret and undeclared fields. Returned for every authentication method; empty when no stored values can be disclosed.
-	Config map[string]string `json:"config,omitempty"`
+	Config map[string]string `json:"config,omitzero"`
 	// State is the state of the connected account:
 	// - `connected`: The connection is active and tokens are valid.
 	// - `needs_reauthorization`: The user needs to reauthorize the connection, typically because required scopes have changed. `state_reason` explains why when WorkOS invalidated the connection itself.
@@ -9461,7 +9997,7 @@ type DataIntegrationsListResponseDataConnectedAccount struct {
 	// UpdatedAt is the timestamp when the connection was last updated.
 	UpdatedAt string `json:"updated_at"`
 	// Warnings is non-blocking warnings about an explicitly supplied label. Only writes return it, and only when another connection already uses the label; reads omit it.
-	Warnings []*DataIntegrationsListResponseDataConnectedAccountWarning `json:"warnings,omitempty"`
+	Warnings []*DataIntegrationsListResponseDataConnectedAccountWarning `json:"warnings,omitzero"`
 	// UserlandUserID is use `user_id` instead.
 	//
 	// Deprecated: Use `user_id` instead.

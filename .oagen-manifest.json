@@ -38,12 +38,12 @@
     "organizations_issuer_trusts_test.go",
     "organizations_test.go",
     "pipes.go",
-    "pipes_provider.go",
-    "pipes_provider_test.go",
     "pipes_test.go",
     "pkg/events/events.go",
     "platform_teams.go",
     "platform_teams_test.go",
+    "protected_resources.go",
+    "protected_resources_test.go",
     "radar.go",
     "radar_test.go",
     "sso.go",
@@ -76,6 +76,10 @@
     "testdata/agent_blueprints_token_validate_token_request.json",
     "testdata/agent_blueprints_update_request.json",
     "testdata/agent_credential_validation.json",
+    "testdata/agent_identity_deleted.json",
+    "testdata/agent_identity_deleted_data.json",
+    "testdata/agent_identity_merged.json",
+    "testdata/agent_identity_merged_data.json",
     "testdata/agent_instance.json",
     "testdata/agent_instance_created.json",
     "testdata/agent_instance_deleted.json",
@@ -122,8 +126,19 @@
     "testdata/api_key_updated_data.json",
     "testdata/api_key_updated_data_previous_attribute.json",
     "testdata/api_key_validation_response.json",
+    "testdata/application_client_access_denied.json",
+    "testdata/application_client_access_denied_data.json",
     "testdata/application_consent_required_error_body.json",
     "testdata/application_credentials_list_item.json",
+    "testdata/application_grant_created.json",
+    "testdata/application_grant_created_data.json",
+    "testdata/application_grant_created_data_application_actor.json",
+    "testdata/application_grant_created_data_application_authorization.json",
+    "testdata/application_grant_created_data_authkit_oauth_resource.json",
+    "testdata/application_grant_downscoped.json",
+    "testdata/application_grant_downscoped_data.json",
+    "testdata/application_grant_revoked.json",
+    "testdata/application_grant_revoked_data.json",
     "testdata/application_token_exchange_failed.json",
     "testdata/application_token_exchange_failed_data.json",
     "testdata/application_token_exchange_failed_data_error.json",
@@ -151,7 +166,6 @@
     "testdata/auth_method_mismatch_error.json",
     "testdata/auth_method_mismatch_error_body.json",
     "testdata/authenticate_response.json",
-    "testdata/authenticate_response_impersonator.json",
     "testdata/authenticate_response_oauth_token.json",
     "testdata/authentication_challenge.json",
     "testdata/authentication_challenge_verify_response.json",
@@ -217,13 +231,15 @@
     "testdata/challenge_authentication_factor.json",
     "testdata/check_authorization.json",
     "testdata/claim_view_response.json",
+    "testdata/claim_view_response_agent_client.json",
+    "testdata/claim_view_response_agent_profile.json",
     "testdata/claim_view_response_organization.json",
+    "testdata/claim_view_response_resource.json",
     "testdata/client_api_token.json",
     "testdata/client_api_token_response.json",
     "testdata/client_credentials_data_integration_vended_credential.json",
     "testdata/code_challenge_not_found_error_body.json",
     "testdata/configure_data_integration_body.json",
-    "testdata/confirm_email_change.json",
     "testdata/connect_application.json",
     "testdata/connect_application_m2m.json",
     "testdata/connect_application_oauth.json",
@@ -331,7 +347,9 @@
     "testdata/data_integrations_vend_credentials_request.json",
     "testdata/decrypt_request.json",
     "testdata/decrypt_response.json",
+    "testdata/default_redirect_uri_required_error_body.json",
     "testdata/delete_object_response.json",
+    "testdata/delete_vault_key_response.json",
     "testdata/device_authorization_response.json",
     "testdata/device_code_session_authenticate_request.json",
     "testdata/directory.json",
@@ -462,6 +480,7 @@
     "testdata/group_updated.json",
     "testdata/idp_metadata_fetch_failed_error_body.json",
     "testdata/impossible_travel.json",
+    "testdata/insufficient_scope_error_body_with_required_scope.json",
     "testdata/invalid_client_oauth_error_body.json",
     "testdata/invalid_connection_oauth_error_body.json",
     "testdata/invalid_credentials_error_body.json",
@@ -470,6 +489,7 @@
     "testdata/invalid_idp_sso_url_error_body.json",
     "testdata/invalid_link_authorization_code_oauth_error_body.json",
     "testdata/invalid_locale_error_body.json",
+    "testdata/invalid_logout_uri_error_body.json",
     "testdata/invalid_metadata_error_body.json",
     "testdata/invalid_one_time_code_error_body.json",
     "testdata/invalid_organization_id_error_body.json",
@@ -483,6 +503,7 @@
     "testdata/invalid_request_parameters_error_body_with_errors.json",
     "testdata/invalid_role_error_body.json",
     "testdata/invalid_url_error_body.json",
+    "testdata/invalid_wildcard_logout_uri_error_body.json",
     "testdata/invitation.json",
     "testdata/invitation_accepted.json",
     "testdata/invitation_cannot_be_used_for_email_oauth_error_body.json",
@@ -529,11 +550,14 @@
     "testdata/list_flag.json",
     "testdata/list_group.json",
     "testdata/list_group_role_assignment.json",
+    "testdata/list_logout_uri.json",
     "testdata/list_metadata.json",
     "testdata/list_object_summary.json",
     "testdata/list_organization.json",
     "testdata/list_organization_api_key.json",
     "testdata/list_organization_authorized_connect_application_list_data.json",
+    "testdata/list_protected_resource.json",
+    "testdata/list_protected_resource_permission.json",
     "testdata/list_redirect_uri.json",
     "testdata/list_user.json",
     "testdata/list_user_api_key.json",
@@ -542,8 +566,11 @@
     "testdata/list_user_organization_membership_base_list_data.json",
     "testdata/list_user_role_assignment.json",
     "testdata/list_user_sessions_list_item.json",
+    "testdata/list_vault_key_summary.json",
     "testdata/list_waitlist_entry.json",
     "testdata/list_webhook_endpoint.json",
+    "testdata/logout_uri.json",
+    "testdata/logout_uris_create_request.json",
     "testdata/magic_auth.json",
     "testdata/magic_auth_code_session_authenticate_request.json",
     "testdata/magic_auth_created.json",
@@ -597,7 +624,6 @@
     "testdata/organization_role_deleted.json",
     "testdata/organization_role_updated.json",
     "testdata/organization_selection_required_error_body.json",
-    "testdata/organization_selection_required_error_body_with_organization.json",
     "testdata/organization_selection_required_error_body_with_organizations.json",
     "testdata/organization_selection_session_authenticate_request.json",
     "testdata/organization_updated.json",
@@ -642,6 +668,17 @@
     "testdata/policy_denied_error_body.json",
     "testdata/portal_link_response.json",
     "testdata/profile.json",
+    "testdata/protected_resource.json",
+    "testdata/protected_resource_created.json",
+    "testdata/protected_resource_deleted.json",
+    "testdata/protected_resource_permission.json",
+    "testdata/protected_resource_updated.json",
+    "testdata/protected_resources_create_request.json",
+    "testdata/protected_resources_create_request_permission.json",
+    "testdata/protected_resources_link_permission_request.json",
+    "testdata/protected_resources_link_permissions_request.json",
+    "testdata/protected_resources_link_permissions_request_permission.json",
+    "testdata/protected_resources_update_request.json",
     "testdata/radar_challenge.json",
     "testdata/radar_challenge_created.json",
     "testdata/radar_challenge_created_data.json",
@@ -749,11 +786,14 @@
     "testdata/update_object_request.json",
     "testdata/update_organization.json",
     "testdata/update_organization_role.json",
+    "testdata/update_redirect_uri.json",
     "testdata/update_role.json",
     "testdata/update_user.json",
     "testdata/update_user_organization_membership.json",
     "testdata/update_user_organization_membership_with_role_slug.json",
     "testdata/update_user_organization_membership_with_role_slugs.json",
+    "testdata/update_vault_key_request.json",
+    "testdata/update_vault_key_response.json",
     "testdata/update_webhook_endpoint.json",
     "testdata/user.json",
     "testdata/user_api_key.json",
@@ -782,7 +822,6 @@
     "testdata/user_role_assignment_source.json",
     "testdata/user_role_assignment_source_group.json",
     "testdata/user_sessions_impersonator.json",
-    "testdata/user_sessions_list_item.json",
     "testdata/user_updated.json",
     "testdata/validate_api_key.json",
     "testdata/vault_byok_key_deleted.json",
@@ -807,6 +846,11 @@
     "testdata/vault_kek_created_data.json",
     "testdata/vault_kek_deleted.json",
     "testdata/vault_kek_deleted_data.json",
+    "testdata/vault_key.json",
+    "testdata/vault_key_metadata_request.json",
+    "testdata/vault_key_metadata_response.json",
+    "testdata/vault_key_rotation.json",
+    "testdata/vault_key_summary.json",
     "testdata/vault_metadata_read.json",
     "testdata/vault_metadata_read_data.json",
     "testdata/vault_names_listed.json",
@@ -827,6 +871,9 @@
     "testdata/webhook_endpoint.json",
     "testdata/widget_session_token.json",
     "testdata/widget_session_token_response.json",
+    "testdata/wildcard_default_redirect_uri_not_allowed_error_body.json",
+    "unions.go",
+    "unions_test.go",
     "user_management.go",
     "user_management_test.go",
     "vault.go",
@@ -872,6 +919,10 @@
     },
     "POST /agents/credentials/validate": {
       "sdkMethod": "CreateValidate",
+      "service": "agents"
+    },
+    "GET /agents/registrations": {
+      "sdkMethod": "ListRegistrations",
       "service": "agents"
     },
     "GET /agents/registrations/{id}": {
@@ -1210,70 +1261,6 @@
       "sdkMethod": "DeleteConnection",
       "service": "sso"
     },
-    "GET /data-integrations": {
-      "sdkMethod": "ListDataIntegrations",
-      "service": "pipes"
-    },
-    "POST /data-integrations": {
-      "sdkMethod": "CreateDataIntegration",
-      "service": "pipes"
-    },
-    "POST /data-integrations/finish": {
-      "sdkMethod": "FinishConnection",
-      "service": "pipes"
-    },
-    "GET /data-integrations/{slug}": {
-      "sdkMethod": "GetDataIntegration",
-      "service": "pipes"
-    },
-    "PUT /data-integrations/{slug}": {
-      "sdkMethod": "UpdateDataIntegration",
-      "service": "pipes"
-    },
-    "DELETE /data-integrations/{slug}": {
-      "sdkMethod": "DeleteDataIntegration",
-      "service": "pipes"
-    },
-    "POST /data-integrations/{slug}/api-key": {
-      "sdkMethod": "CreateDataIntegrationAPIKey",
-      "service": "pipes"
-    },
-    "PUT /data-integrations/{slug}/api-key": {
-      "sdkMethod": "UpdateDataIntegrationAPIKey",
-      "service": "pipes"
-    },
-    "POST /data-integrations/{slug}/authorize": {
-      "sdkMethod": "AuthorizeDataIntegration",
-      "service": "pipes"
-    },
-    "POST /data-integrations/{slug}/client-credentials": {
-      "sdkMethod": "CreateDataIntegrationClientCredential",
-      "service": "pipes"
-    },
-    "PUT /data-integrations/{slug}/client-credentials": {
-      "sdkMethod": "UpdateDataIntegrationClientCredentials",
-      "service": "pipes"
-    },
-    "POST /data-integrations/{slug}/credentials": {
-      "sdkMethod": "CreateDataIntegrationCredential",
-      "service": "pipes"
-    },
-    "GET /data-integrations/{slug}/organization": {
-      "sdkMethod": "ListDataIntegrationOrganization",
-      "service": "pipes"
-    },
-    "PUT /data-integrations/{slug}/organization": {
-      "sdkMethod": "UpdateDataIntegrationOrganization",
-      "service": "pipes"
-    },
-    "DELETE /data-integrations/{slug}/organization": {
-      "sdkMethod": "DeleteDataIntegrationOrganization",
-      "service": "pipes"
-    },
-    "POST /data-integrations/{provider}/token": {
-      "sdkMethod": "GetAccessToken",
-      "service": "pipes"
-    },
     "GET /directories": {
       "sdkMethod": "List",
       "service": "directory_sync"
@@ -1386,6 +1373,14 @@
       "sdkMethod": "UpdateAuditLogsRetention",
       "service": "audit_logs"
     },
+    "GET /organizations/{organizationId}/data_integration_configurations": {
+      "sdkMethod": "ListDataIntegrationConfigurations",
+      "service": "pipes"
+    },
+    "PUT /organizations/{organizationId}/data_integration_configurations/{slug}": {
+      "sdkMethod": "UpdateDataIntegrationConfiguration",
+      "service": "pipes"
+    },
     "GET /organizations/{organizationId}/api_keys": {
       "sdkMethod": "ListOrganizationAPIKeys",
       "service": "api_keys"
@@ -1393,14 +1388,6 @@
     "POST /organizations/{organizationId}/api_keys": {
       "sdkMethod": "CreateOrganizationAPIKey",
       "service": "api_keys"
-    },
-    "GET /organizations/{organizationId}/data_integration_configurations": {
-      "sdkMethod": "ListOrganizationDataIntegrationConfigurations",
-      "service": "pipes_provider"
-    },
-    "PUT /organizations/{organizationId}/data_integration_configurations/{slug}": {
-      "sdkMethod": "UpdateOrganizationDataIntegrationConfiguration",
-      "service": "pipes_provider"
     },
     "GET /organizations/{organizationId}/feature-flags": {
       "sdkMethod": "ListOrganizationFeatureFlags",
@@ -1521,6 +1508,62 @@
     "POST /portal/revoke_link": {
       "sdkMethod": "RevokeLink",
       "service": "admin_portal"
+    },
+    "GET /protected_resources": {
+      "sdkMethod": "List",
+      "service": "protected_resources"
+    },
+    "POST /protected_resources": {
+      "sdkMethod": "Create",
+      "service": "protected_resources"
+    },
+    "GET /protected_resources/{id}": {
+      "sdkMethod": "Get",
+      "service": "protected_resources"
+    },
+    "PATCH /protected_resources/{id}": {
+      "sdkMethod": "Update",
+      "service": "protected_resources"
+    },
+    "DELETE /protected_resources/{id}": {
+      "sdkMethod": "Delete",
+      "service": "protected_resources"
+    },
+    "PUT /protected_resources/{id}/agent_blueprints/{agent_blueprint_id}": {
+      "sdkMethod": "UpdateAgentBlueprint",
+      "service": "protected_resources"
+    },
+    "DELETE /protected_resources/{id}/agent_blueprints/{agent_blueprint_id}": {
+      "sdkMethod": "DeleteAgentBlueprint",
+      "service": "protected_resources"
+    },
+    "GET /protected_resources/{id}/indicators": {
+      "sdkMethod": "ListIndicators",
+      "service": "protected_resources"
+    },
+    "PUT /protected_resources/{id}/indicators/{indicator_id}": {
+      "sdkMethod": "UpdateIndicator",
+      "service": "protected_resources"
+    },
+    "DELETE /protected_resources/{id}/indicators/{indicator_id}": {
+      "sdkMethod": "DeleteIndicator",
+      "service": "protected_resources"
+    },
+    "GET /protected_resources/{id}/permissions": {
+      "sdkMethod": "ListPermissions",
+      "service": "protected_resources"
+    },
+    "POST /protected_resources/{id}/permissions": {
+      "sdkMethod": "CreatePermission",
+      "service": "protected_resources"
+    },
+    "PUT /protected_resources/{id}/permissions/{permission_slug}": {
+      "sdkMethod": "UpdatePermission",
+      "service": "protected_resources"
+    },
+    "DELETE /protected_resources/{id}/permissions/{permission_slug}": {
+      "sdkMethod": "DeletePermission",
+      "service": "protected_resources"
     },
     "POST /radar/attempts": {
       "sdkMethod": "CreateAttempt",
@@ -1646,6 +1689,10 @@
       "sdkMethod": "GetByExternalID",
       "service": "user_management"
     },
+    "GET /user_management/users/identities/{provider}/{idp_id}": {
+      "sdkMethod": "GetIdentity",
+      "service": "user_management"
+    },
     "GET /user_management/users/{id}": {
       "sdkMethod": "Get",
       "service": "user_management"
@@ -1718,6 +1765,18 @@
       "sdkMethod": "UpdateJWTTemplate",
       "service": "user_management"
     },
+    "GET /user_management/logout_uris": {
+      "sdkMethod": "ListLogoutURIs",
+      "service": "user_management"
+    },
+    "POST /user_management/logout_uris": {
+      "sdkMethod": "CreateLogoutURIs",
+      "service": "user_management"
+    },
+    "DELETE /user_management/logout_uris/{id}": {
+      "sdkMethod": "DeleteLogoutURIs",
+      "service": "user_management"
+    },
     "POST /user_management/magic_auth": {
       "sdkMethod": "CreateMagicAuth",
       "service": "user_management"
@@ -1764,6 +1823,14 @@
     },
     "POST /user_management/redirect_uris": {
       "sdkMethod": "CreateRedirectURI",
+      "service": "user_management"
+    },
+    "GET /user_management/redirect_uris/{id}": {
+      "sdkMethod": "GetRedirectURIs",
+      "service": "user_management"
+    },
+    "PATCH /user_management/redirect_uris/{id}": {
+      "sdkMethod": "UpdateRedirectURIs",
       "service": "user_management"
     },
     "DELETE /user_management/redirect_uris/{id}": {
@@ -1838,6 +1905,10 @@
       "sdkMethod": "CreateWaitlistEntry",
       "service": "user_management"
     },
+    "GET /vault/v1/keys": {
+      "sdkMethod": "ListKeys",
+      "service": "vault"
+    },
     "POST /vault/v1/keys/data-key": {
       "sdkMethod": "CreateDataKey",
       "service": "vault"
@@ -1846,8 +1917,24 @@
       "sdkMethod": "CreateDecrypt",
       "service": "vault"
     },
+    "PUT /vault/v1/keys/metadata": {
+      "sdkMethod": "UpdateMetadata",
+      "service": "vault"
+    },
     "POST /vault/v1/keys/rekey": {
       "sdkMethod": "CreateRekey",
+      "service": "vault"
+    },
+    "GET /vault/v1/keys/{id}": {
+      "sdkMethod": "GetKey",
+      "service": "vault"
+    },
+    "PUT /vault/v1/keys/{id}": {
+      "sdkMethod": "UpdateKey",
+      "service": "vault"
+    },
+    "DELETE /vault/v1/keys/{id}": {
+      "sdkMethod": "DeleteKey",
       "service": "vault"
     },
     "GET /vault/v1/kv": {
@@ -1950,6 +2037,70 @@
       "sdkMethod": "GetExport",
       "service": "audit_logs"
     },
+    "GET /data-integrations": {
+      "sdkMethod": "ListDataIntegrations",
+      "service": "pipes"
+    },
+    "POST /data-integrations": {
+      "sdkMethod": "CreateDataIntegration",
+      "service": "pipes"
+    },
+    "POST /data-integrations/finish": {
+      "sdkMethod": "FinishConnection",
+      "service": "pipes"
+    },
+    "GET /data-integrations/{slug}": {
+      "sdkMethod": "GetDataIntegration",
+      "service": "pipes"
+    },
+    "PUT /data-integrations/{slug}": {
+      "sdkMethod": "UpdateDataIntegration",
+      "service": "pipes"
+    },
+    "DELETE /data-integrations/{slug}": {
+      "sdkMethod": "DeleteDataIntegration",
+      "service": "pipes"
+    },
+    "POST /data-integrations/{slug}/api-key": {
+      "sdkMethod": "CreateDataIntegrationAPIKey",
+      "service": "pipes"
+    },
+    "PUT /data-integrations/{slug}/api-key": {
+      "sdkMethod": "UpdateDataIntegrationAPIKey",
+      "service": "pipes"
+    },
+    "POST /data-integrations/{slug}/authorize": {
+      "sdkMethod": "AuthorizeDataIntegration",
+      "service": "pipes"
+    },
+    "POST /data-integrations/{slug}/client-credentials": {
+      "sdkMethod": "CreateDataIntegrationClientCredential",
+      "service": "pipes"
+    },
+    "PUT /data-integrations/{slug}/client-credentials": {
+      "sdkMethod": "UpdateDataIntegrationClientCredentials",
+      "service": "pipes"
+    },
+    "POST /data-integrations/{slug}/credentials": {
+      "sdkMethod": "CreateDataIntegrationCredential",
+      "service": "pipes"
+    },
+    "GET /data-integrations/{slug}/organization": {
+      "sdkMethod": "ListDataIntegrationOrganization",
+      "service": "pipes"
+    },
+    "PUT /data-integrations/{slug}/organization": {
+      "sdkMethod": "UpdateDataIntegrationOrganization",
+      "service": "pipes"
+    },
+    "DELETE /data-integrations/{slug}/organization": {
+      "sdkMethod": "DeleteDataIntegrationOrganization",
+      "service": "pipes"
+    },
+    "POST /data-integrations/{provider}/token": {
+      "sdkMethod": "GetAccessToken",
+      "service": "pipes"
+    },
     "GET /directory_groups": {
       "sdkMethod": "ListGroups",
       "service": "directory_sync"
@@ -1965,14 +2116,6 @@
     "GET /directory_users/{id}": {
       "sdkMethod": "GetUser",
       "service": "directory_sync"
-    },
-    "GET /agents/registrations": {
-      "sdkMethod": "ListRegistrations",
-      "service": "agents"
-    },
-    "GET /user_management/users/identities/{provider}/{idp_id}": {
-      "sdkMethod": "GetIdentity",
-      "service": "user_management"
     }
   }
 }

@@ -76,7 +76,7 @@ func TestWebhooks_CreateEndpoint(t *testing.T) {
 	require.NotNil(t, result)
 	require.Equal(t, "we_0123456789", result.ID)
 	require.Equal(t, "https://example.com/webhooks", result.EndpointURL)
-	require.Equal(t, "whsec_0FWAiVGkEfGBqqsJH4aNAGBJ4", result.Secret)
+	require.Equal(t, "2026-01-15T12:00:00.000Z", result.CreatedAt)
 }
 
 func TestWebhooks_GetEndpoint(t *testing.T) {
@@ -99,7 +99,7 @@ func TestWebhooks_GetEndpoint(t *testing.T) {
 	require.NotNil(t, result)
 	require.Equal(t, "we_0123456789", result.ID)
 	require.Equal(t, "https://example.com/webhooks", result.EndpointURL)
-	require.Equal(t, "whsec_0FWAiVGkEfGBqqsJH4aNAGBJ4", result.Secret)
+	require.Equal(t, "2026-01-15T12:00:00.000Z", result.CreatedAt)
 }
 
 func TestWebhooks_UpdateEndpoint(t *testing.T) {
@@ -125,7 +125,7 @@ func TestWebhooks_UpdateEndpoint(t *testing.T) {
 	require.NotNil(t, result)
 	require.Equal(t, "we_0123456789", result.ID)
 	require.Equal(t, "https://example.com/webhooks", result.EndpointURL)
-	require.Equal(t, "whsec_0FWAiVGkEfGBqqsJH4aNAGBJ4", result.Secret)
+	require.Equal(t, "2026-01-15T12:00:00.000Z", result.CreatedAt)
 }
 
 func TestWebhooks_DeleteEndpoint(t *testing.T) {

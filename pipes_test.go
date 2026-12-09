@@ -15,6 +15,268 @@ import (
 	"github.com/workos/workos-go/v10"
 )
 
+func TestPipes_ListOrganizationDataIntegrationConfigurations(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "GET", r.Method)
+		require.Equal(t, "/organizations/test_organizationId/data_integration_configurations", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/data_integration_configuration_list_response.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Pipes().ListOrganizationDataIntegrationConfigurations(context.Background(), "test_organizationId", &workos.PipesListOrganizationDataIntegrationConfigurationsParams{})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+}
+
+func TestPipes_UpdateOrganizationDataIntegrationConfiguration(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "PUT", r.Method)
+		require.Equal(t, "/organizations/test_organizationId/data_integration_configurations/test_slug", r.URL.Path)
+		body, _ := io.ReadAll(r.Body)
+		var bodyMap map[string]interface{}
+		require.NoError(t, json.Unmarshal(body, &bodyMap))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/data_integration_configuration_response.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Pipes().UpdateOrganizationDataIntegrationConfiguration(context.Background(), "test_organizationId", "test_slug", &workos.PipesUpdateOrganizationDataIntegrationConfigurationParams{})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "data_integration_01EHZNVPK3SFK441A1RGBFSHRT", result.ID)
+	require.Equal(t, "org_01EHZNVPK3SFK441A1RGBFSHRT", result.OrganizationID)
+	require.Equal(t, "github", result.Slug)
+}
+
+func TestPipes_GetOrganizationConnectedAccount(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "GET", r.Method)
+		require.Equal(t, "/organizations/test_organization_id/connected_accounts/test_slug", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/connected_account.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Pipes().GetOrganizationConnectedAccount(context.Background(), "test_organization_id", "test_slug", &workos.PipesGetOrganizationConnectedAccountParams{})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "data_installation_01EHZNVPK3SFK441A1RGBFSHRT", result.ID)
+	require.Equal(t, "2024-01-16T14:20:00.000Z", result.CreatedAt)
+	require.Equal(t, "2024-01-16T14:20:00.000Z", result.UpdatedAt)
+}
+
+func TestPipes_CreateOrganizationConnectedAccount(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "POST", r.Method)
+		require.Equal(t, "/organizations/test_organization_id/connected_accounts/test_slug", r.URL.Path)
+		body, _ := io.ReadAll(r.Body)
+		var bodyMap map[string]interface{}
+		require.NoError(t, json.Unmarshal(body, &bodyMap))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/connected_account.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Pipes().CreateOrganizationConnectedAccount(context.Background(), "test_organization_id", "test_slug", &workos.PipesCreateOrganizationConnectedAccountParams{})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "data_installation_01EHZNVPK3SFK441A1RGBFSHRT", result.ID)
+	require.Equal(t, "2024-01-16T14:20:00.000Z", result.CreatedAt)
+	require.Equal(t, "2024-01-16T14:20:00.000Z", result.UpdatedAt)
+}
+
+func TestPipes_UpdateOrganizationConnectedAccount(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "PUT", r.Method)
+		require.Equal(t, "/organizations/test_organization_id/connected_accounts/test_slug", r.URL.Path)
+		body, _ := io.ReadAll(r.Body)
+		var bodyMap map[string]interface{}
+		require.NoError(t, json.Unmarshal(body, &bodyMap))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/connected_account.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Pipes().UpdateOrganizationConnectedAccount(context.Background(), "test_organization_id", "test_slug", &workos.PipesUpdateOrganizationConnectedAccountParams{})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "data_installation_01EHZNVPK3SFK441A1RGBFSHRT", result.ID)
+	require.Equal(t, "2024-01-16T14:20:00.000Z", result.CreatedAt)
+	require.Equal(t, "2024-01-16T14:20:00.000Z", result.UpdatedAt)
+}
+
+func TestPipes_DeleteOrganizationConnectedAccount(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "DELETE", r.Method)
+		require.Equal(t, "/organizations/test_organization_id/connected_accounts/test_slug", r.URL.Path)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	err := client.Pipes().DeleteOrganizationConnectedAccount(context.Background(), "test_organization_id", "test_slug", &workos.PipesDeleteOrganizationConnectedAccountParams{})
+	require.NoError(t, err)
+}
+
+func TestPipes_ListOrganizationDataProviders(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "GET", r.Method)
+		require.Equal(t, "/organizations/test_organization_id/data_providers", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/data_integrations_list_response.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Pipes().ListOrganizationDataProviders(context.Background(), "test_organization_id", &workos.PipesListOrganizationDataProvidersParams{})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+}
+
+func TestPipes_GetUserConnectedAccount(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "GET", r.Method)
+		require.Equal(t, "/user_management/users/test_user_id/connected_accounts/test_slug", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/connected_account.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Pipes().GetUserConnectedAccount(context.Background(), "test_user_id", "test_slug", &workos.PipesGetUserConnectedAccountParams{})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "data_installation_01EHZNVPK3SFK441A1RGBFSHRT", result.ID)
+	require.Equal(t, "2024-01-16T14:20:00.000Z", result.CreatedAt)
+	require.Equal(t, "2024-01-16T14:20:00.000Z", result.UpdatedAt)
+}
+
+func TestPipes_CreateUserConnectedAccount(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "POST", r.Method)
+		require.Equal(t, "/user_management/users/test_user_id/connected_accounts/test_slug", r.URL.Path)
+		body, _ := io.ReadAll(r.Body)
+		var bodyMap map[string]interface{}
+		require.NoError(t, json.Unmarshal(body, &bodyMap))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/connected_account.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Pipes().CreateUserConnectedAccount(context.Background(), "test_user_id", "test_slug", &workos.PipesCreateUserConnectedAccountParams{})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "data_installation_01EHZNVPK3SFK441A1RGBFSHRT", result.ID)
+	require.Equal(t, "2024-01-16T14:20:00.000Z", result.CreatedAt)
+	require.Equal(t, "2024-01-16T14:20:00.000Z", result.UpdatedAt)
+}
+
+func TestPipes_UpdateUserConnectedAccount(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "PUT", r.Method)
+		require.Equal(t, "/user_management/users/test_user_id/connected_accounts/test_slug", r.URL.Path)
+		body, _ := io.ReadAll(r.Body)
+		var bodyMap map[string]interface{}
+		require.NoError(t, json.Unmarshal(body, &bodyMap))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/connected_account.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Pipes().UpdateUserConnectedAccount(context.Background(), "test_user_id", "test_slug", &workos.PipesUpdateUserConnectedAccountParams{})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "data_installation_01EHZNVPK3SFK441A1RGBFSHRT", result.ID)
+	require.Equal(t, "2024-01-16T14:20:00.000Z", result.CreatedAt)
+	require.Equal(t, "2024-01-16T14:20:00.000Z", result.UpdatedAt)
+}
+
+func TestPipes_DeleteUserConnectedAccount(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "DELETE", r.Method)
+		require.Equal(t, "/user_management/users/test_user_id/connected_accounts/test_slug", r.URL.Path)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	err := client.Pipes().DeleteUserConnectedAccount(context.Background(), "test_user_id", "test_slug", &workos.PipesDeleteUserConnectedAccountParams{})
+	require.NoError(t, err)
+}
+
+func TestPipes_ListUserDataProviders(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "GET", r.Method)
+		require.Equal(t, "/user_management/users/test_user_id/data_providers", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/data_integrations_list_response.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
+	result, err := client.Pipes().ListUserDataProviders(context.Background(), "test_user_id", &workos.PipesListUserDataProvidersParams{})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+}
+
 func TestPipes_ListDataIntegrations(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "GET", r.Method)
@@ -401,222 +663,6 @@ func TestPipes_GetAccessToken(t *testing.T) {
 	require.NotNil(t, result)
 }
 
-func TestPipes_GetOrganizationConnectedAccount(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "GET", r.Method)
-		require.Equal(t, "/organizations/test_organization_id/connected_accounts/test_slug", r.URL.Path)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		fixture, err := os.ReadFile("testdata/connected_account.json")
-		if err != nil {
-			t.Fatalf("failed to read fixture: %v", err)
-		}
-		w.Write(fixture)
-	}))
-	defer server.Close()
-
-	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	result, err := client.Pipes().GetOrganizationConnectedAccount(context.Background(), "test_organization_id", "test_slug", &workos.PipesGetOrganizationConnectedAccountParams{})
-	require.NoError(t, err)
-	require.NotNil(t, result)
-	require.Equal(t, "data_installation_01EHZNVPK3SFK441A1RGBFSHRT", result.ID)
-	require.Equal(t, "2024-01-16T14:20:00.000Z", result.CreatedAt)
-	require.Equal(t, "2024-01-16T14:20:00.000Z", result.UpdatedAt)
-}
-
-func TestPipes_CreateOrganizationConnectedAccount(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "POST", r.Method)
-		require.Equal(t, "/organizations/test_organization_id/connected_accounts/test_slug", r.URL.Path)
-		body, _ := io.ReadAll(r.Body)
-		var bodyMap map[string]interface{}
-		require.NoError(t, json.Unmarshal(body, &bodyMap))
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		fixture, err := os.ReadFile("testdata/connected_account.json")
-		if err != nil {
-			t.Fatalf("failed to read fixture: %v", err)
-		}
-		w.Write(fixture)
-	}))
-	defer server.Close()
-
-	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	result, err := client.Pipes().CreateOrganizationConnectedAccount(context.Background(), "test_organization_id", "test_slug", &workos.PipesCreateOrganizationConnectedAccountParams{})
-	require.NoError(t, err)
-	require.NotNil(t, result)
-	require.Equal(t, "data_installation_01EHZNVPK3SFK441A1RGBFSHRT", result.ID)
-	require.Equal(t, "2024-01-16T14:20:00.000Z", result.CreatedAt)
-	require.Equal(t, "2024-01-16T14:20:00.000Z", result.UpdatedAt)
-}
-
-func TestPipes_UpdateOrganizationConnectedAccount(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "PUT", r.Method)
-		require.Equal(t, "/organizations/test_organization_id/connected_accounts/test_slug", r.URL.Path)
-		body, _ := io.ReadAll(r.Body)
-		var bodyMap map[string]interface{}
-		require.NoError(t, json.Unmarshal(body, &bodyMap))
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		fixture, err := os.ReadFile("testdata/connected_account.json")
-		if err != nil {
-			t.Fatalf("failed to read fixture: %v", err)
-		}
-		w.Write(fixture)
-	}))
-	defer server.Close()
-
-	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	result, err := client.Pipes().UpdateOrganizationConnectedAccount(context.Background(), "test_organization_id", "test_slug", &workos.PipesUpdateOrganizationConnectedAccountParams{})
-	require.NoError(t, err)
-	require.NotNil(t, result)
-	require.Equal(t, "data_installation_01EHZNVPK3SFK441A1RGBFSHRT", result.ID)
-	require.Equal(t, "2024-01-16T14:20:00.000Z", result.CreatedAt)
-	require.Equal(t, "2024-01-16T14:20:00.000Z", result.UpdatedAt)
-}
-
-func TestPipes_DeleteOrganizationConnectedAccount(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "DELETE", r.Method)
-		require.Equal(t, "/organizations/test_organization_id/connected_accounts/test_slug", r.URL.Path)
-		w.WriteHeader(http.StatusNoContent)
-	}))
-	defer server.Close()
-
-	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	err := client.Pipes().DeleteOrganizationConnectedAccount(context.Background(), "test_organization_id", "test_slug", &workos.PipesDeleteOrganizationConnectedAccountParams{})
-	require.NoError(t, err)
-}
-
-func TestPipes_ListOrganizationDataProviders(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "GET", r.Method)
-		require.Equal(t, "/organizations/test_organization_id/data_providers", r.URL.Path)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		fixture, err := os.ReadFile("testdata/data_integrations_list_response.json")
-		if err != nil {
-			t.Fatalf("failed to read fixture: %v", err)
-		}
-		w.Write(fixture)
-	}))
-	defer server.Close()
-
-	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	result, err := client.Pipes().ListOrganizationDataProviders(context.Background(), "test_organization_id", &workos.PipesListOrganizationDataProvidersParams{})
-	require.NoError(t, err)
-	require.NotNil(t, result)
-}
-
-func TestPipes_GetUserConnectedAccount(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "GET", r.Method)
-		require.Equal(t, "/user_management/users/test_user_id/connected_accounts/test_slug", r.URL.Path)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		fixture, err := os.ReadFile("testdata/connected_account.json")
-		if err != nil {
-			t.Fatalf("failed to read fixture: %v", err)
-		}
-		w.Write(fixture)
-	}))
-	defer server.Close()
-
-	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	result, err := client.Pipes().GetUserConnectedAccount(context.Background(), "test_user_id", "test_slug", &workos.PipesGetUserConnectedAccountParams{})
-	require.NoError(t, err)
-	require.NotNil(t, result)
-	require.Equal(t, "data_installation_01EHZNVPK3SFK441A1RGBFSHRT", result.ID)
-	require.Equal(t, "2024-01-16T14:20:00.000Z", result.CreatedAt)
-	require.Equal(t, "2024-01-16T14:20:00.000Z", result.UpdatedAt)
-}
-
-func TestPipes_CreateUserConnectedAccount(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "POST", r.Method)
-		require.Equal(t, "/user_management/users/test_user_id/connected_accounts/test_slug", r.URL.Path)
-		body, _ := io.ReadAll(r.Body)
-		var bodyMap map[string]interface{}
-		require.NoError(t, json.Unmarshal(body, &bodyMap))
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		fixture, err := os.ReadFile("testdata/connected_account.json")
-		if err != nil {
-			t.Fatalf("failed to read fixture: %v", err)
-		}
-		w.Write(fixture)
-	}))
-	defer server.Close()
-
-	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	result, err := client.Pipes().CreateUserConnectedAccount(context.Background(), "test_user_id", "test_slug", &workos.PipesCreateUserConnectedAccountParams{})
-	require.NoError(t, err)
-	require.NotNil(t, result)
-	require.Equal(t, "data_installation_01EHZNVPK3SFK441A1RGBFSHRT", result.ID)
-	require.Equal(t, "2024-01-16T14:20:00.000Z", result.CreatedAt)
-	require.Equal(t, "2024-01-16T14:20:00.000Z", result.UpdatedAt)
-}
-
-func TestPipes_UpdateUserConnectedAccount(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "PUT", r.Method)
-		require.Equal(t, "/user_management/users/test_user_id/connected_accounts/test_slug", r.URL.Path)
-		body, _ := io.ReadAll(r.Body)
-		var bodyMap map[string]interface{}
-		require.NoError(t, json.Unmarshal(body, &bodyMap))
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		fixture, err := os.ReadFile("testdata/connected_account.json")
-		if err != nil {
-			t.Fatalf("failed to read fixture: %v", err)
-		}
-		w.Write(fixture)
-	}))
-	defer server.Close()
-
-	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	result, err := client.Pipes().UpdateUserConnectedAccount(context.Background(), "test_user_id", "test_slug", &workos.PipesUpdateUserConnectedAccountParams{})
-	require.NoError(t, err)
-	require.NotNil(t, result)
-	require.Equal(t, "data_installation_01EHZNVPK3SFK441A1RGBFSHRT", result.ID)
-	require.Equal(t, "2024-01-16T14:20:00.000Z", result.CreatedAt)
-	require.Equal(t, "2024-01-16T14:20:00.000Z", result.UpdatedAt)
-}
-
-func TestPipes_DeleteUserConnectedAccount(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "DELETE", r.Method)
-		require.Equal(t, "/user_management/users/test_user_id/connected_accounts/test_slug", r.URL.Path)
-		w.WriteHeader(http.StatusNoContent)
-	}))
-	defer server.Close()
-
-	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	err := client.Pipes().DeleteUserConnectedAccount(context.Background(), "test_user_id", "test_slug", &workos.PipesDeleteUserConnectedAccountParams{})
-	require.NoError(t, err)
-}
-
-func TestPipes_ListUserDataProviders(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "GET", r.Method)
-		require.Equal(t, "/user_management/users/test_user_id/data_providers", r.URL.Path)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		fixture, err := os.ReadFile("testdata/data_integrations_list_response.json")
-		if err != nil {
-			t.Fatalf("failed to read fixture: %v", err)
-		}
-		w.Write(fixture)
-	}))
-	defer server.Close()
-
-	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	result, err := client.Pipes().ListUserDataProviders(context.Background(), "test_user_id", &workos.PipesListUserDataProvidersParams{})
-	require.NoError(t, err)
-	require.NotNil(t, result)
-}
-
 func TestPipes_Error401(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -626,9 +672,8 @@ func TestPipes_Error401(t *testing.T) {
 	defer server.Close()
 
 	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	iter := client.Pipes().ListDataIntegrations(context.Background(), &workos.PipesListDataIntegrationsParams{})
-	require.False(t, iter.Next())
-	require.IsType(t, &workos.AuthenticationError{}, iter.Err())
+	_, err := client.Pipes().ListOrganizationDataIntegrationConfigurations(context.Background(), "test_organizationId", &workos.PipesListOrganizationDataIntegrationConfigurationsParams{})
+	require.IsType(t, &workos.AuthenticationError{}, err)
 }
 
 func TestPipes_Error404(t *testing.T) {
@@ -640,9 +685,8 @@ func TestPipes_Error404(t *testing.T) {
 	defer server.Close()
 
 	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	iter := client.Pipes().ListDataIntegrations(context.Background(), &workos.PipesListDataIntegrationsParams{})
-	require.False(t, iter.Next())
-	require.IsType(t, &workos.NotFoundError{}, iter.Err())
+	_, err := client.Pipes().ListOrganizationDataIntegrationConfigurations(context.Background(), "test_organizationId", &workos.PipesListOrganizationDataIntegrationConfigurationsParams{})
+	require.IsType(t, &workos.NotFoundError{}, err)
 }
 
 func TestPipes_Error422(t *testing.T) {
@@ -654,7 +698,6 @@ func TestPipes_Error422(t *testing.T) {
 	defer server.Close()
 
 	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	iter := client.Pipes().ListDataIntegrations(context.Background(), &workos.PipesListDataIntegrationsParams{})
-	require.False(t, iter.Next())
-	require.IsType(t, &workos.UnprocessableEntityError{}, iter.Err())
+	_, err := client.Pipes().ListOrganizationDataIntegrationConfigurations(context.Background(), "test_organizationId", &workos.PipesListOrganizationDataIntegrationConfigurationsParams{})
+	require.IsType(t, &workos.UnprocessableEntityError{}, err)
 }

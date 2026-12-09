@@ -31,7 +31,7 @@ type AdminPortalGenerateLinkParams struct {
 	// - `bring_your_own_key` - Launch Admin Portal for configuring Bring Your Own Key
 	Intent *GenerateLinkIntent `json:"intent,omitempty" url:"-"`
 	// ItContactEmails is the email addresses of the IT contacts to grant access to the Admin Portal for the given organization. Accepts up to 20 emails.
-	ItContactEmails []string `json:"it_contact_emails,omitempty" url:"-"`
+	ItContactEmails []string `json:"it_contact_emails,omitzero" url:"-"`
 }
 
 // GenerateLink generate a Portal Link
