@@ -61,7 +61,7 @@ type WebhooksUpdateEndpointParams struct {
 	// Status is whether the Webhook Endpoint is enabled or disabled.
 	Status *UpdateWebhookEndpointStatus `json:"status,omitempty" url:"-"`
 	// Events is the events that the Webhook Endpoint is subscribed to.
-	Events []UpdateWebhookEndpointEvents `json:"events,omitempty" url:"-"`
+	Events []UpdateWebhookEndpointEvents `json:"events,omitzero" url:"-"`
 }
 
 // UpdateEndpoint update a Webhook Endpoint

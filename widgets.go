@@ -18,7 +18,7 @@ type WidgetsCreateTokenParams struct {
 	// UserID is the ID of the user to issue the widget session token for.
 	UserID *string `json:"user_id,omitempty" url:"-"`
 	// Scopes is the scopes to grant the widget session.
-	Scopes []WidgetSessionTokenScopes `json:"scopes,omitempty" url:"-"`
+	Scopes []WidgetSessionTokenScopes `json:"scopes,omitzero" url:"-"`
 }
 
 // CreateToken generate a widget token

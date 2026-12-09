@@ -30,7 +30,7 @@ type APIKeysCreateOrganizationAPIKeyParams struct {
 	// Name is the name for the API key.
 	Name string `json:"name" url:"-"`
 	// Permissions is the permission slugs to assign to the API key.
-	Permissions []string `json:"permissions,omitempty" url:"-"`
+	Permissions []string `json:"permissions,omitzero" url:"-"`
 	// ExpiresAt is the timestamp when the API key should expire. Must be a future timestamp. If omitted, the key does not expire.
 	ExpiresAt *string `json:"expires_at,omitempty" url:"-"`
 }

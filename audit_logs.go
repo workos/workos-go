@@ -117,7 +117,7 @@ type AuditLogsCreateSchemaParams struct {
 	// Targets is the list of targets for the schema.
 	Targets []*AuditLogSchemaTargetInput `json:"targets" url:"-"`
 	// Metadata is optional JSON schema for event metadata.
-	Metadata map[string]interface{} `json:"metadata,omitempty" url:"-"`
+	Metadata map[string]interface{} `json:"metadata,omitzero" url:"-"`
 }
 
 // CreateSchema
@@ -161,17 +161,17 @@ type AuditLogsCreateExportParams struct {
 	// RangeEnd is iso-8601 value for end of the export range. Must be no more than 31 days after the start.
 	RangeEnd string `json:"range_end" url:"-"`
 	// Actions is list of actions to filter against.
-	Actions []string `json:"actions,omitempty" url:"-"`
+	Actions []string `json:"actions,omitzero" url:"-"`
 	// Actors is deprecated. Use `actor_names` instead.
 	//
 	// Deprecated: this field is deprecated.
-	Actors []string `json:"actors,omitempty" url:"-"`
+	Actors []string `json:"actors,omitzero" url:"-"`
 	// ActorNames is list of actor names to filter against.
-	ActorNames []string `json:"actor_names,omitempty" url:"-"`
+	ActorNames []string `json:"actor_names,omitzero" url:"-"`
 	// ActorIDs is list of actor IDs to filter against.
-	ActorIDs []string `json:"actor_ids,omitempty" url:"-"`
+	ActorIDs []string `json:"actor_ids,omitzero" url:"-"`
 	// Targets is list of target types to filter against.
-	Targets []string `json:"targets,omitempty" url:"-"`
+	Targets []string `json:"targets,omitzero" url:"-"`
 }
 
 // CreateExport

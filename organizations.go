@@ -38,11 +38,11 @@ type OrganizationsCreateParams struct {
 	// Domains is the domains associated with the organization. Deprecated in favor of `domain_data`.
 	//
 	// Deprecated: this field is deprecated.
-	Domains []string `json:"domains,omitempty" url:"-"`
+	Domains []string `json:"domains,omitzero" url:"-"`
 	// DomainData is the domains associated with the organization, including verification state.
-	DomainData []*OrganizationDomainData `json:"domain_data,omitempty" url:"-"`
+	DomainData []*OrganizationDomainData `json:"domain_data,omitzero" url:"-"`
 	// Metadata is object containing [metadata](https://workos.com/docs/authkit/metadata) key/value pairs associated with the Organization.
-	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	Metadata map[string]string `json:"metadata,omitzero" url:"-"`
 	// ExternalID is an external identifier for the Organization.
 	ExternalID *string `json:"external_id,omitempty" url:"-"`
 	// NullFields lists JSON field names to send as an explicit null,
@@ -119,13 +119,13 @@ type OrganizationsUpdateParams struct {
 	// Domains is the domains associated with the organization. Deprecated in favor of `domain_data`.
 	//
 	// Deprecated: this field is deprecated.
-	Domains []string `json:"domains,omitempty" url:"-"`
+	Domains []string `json:"domains,omitzero" url:"-"`
 	// DomainData is the domains associated with the organization, including verification state.
-	DomainData []*OrganizationDomainData `json:"domain_data,omitempty" url:"-"`
+	DomainData []*OrganizationDomainData `json:"domain_data,omitzero" url:"-"`
 	// StripeCustomerID is the Stripe customer ID associated with the organization.
 	StripeCustomerID *string `json:"stripe_customer_id,omitempty" url:"-"`
 	// Metadata is object containing [metadata](https://workos.com/docs/authkit/metadata) key/value pairs associated with the Organization.
-	Metadata map[string]string `json:"metadata,omitempty" url:"-"`
+	Metadata map[string]string `json:"metadata,omitzero" url:"-"`
 	// ExternalID is an external identifier for the Organization.
 	ExternalID *string `json:"external_id,omitempty" url:"-"`
 	// NullFields lists JSON field names to send as an explicit null,

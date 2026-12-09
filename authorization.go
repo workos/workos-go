@@ -160,9 +160,9 @@ func (s *AuthorizationService) UpdateGroupRoleAssignments(ctx context.Context, g
 // AuthorizationPatchGroupRoleAssignmentsParams contains the parameters for PatchGroupRoleAssignments.
 type AuthorizationPatchGroupRoleAssignmentsParams struct {
 	// Add is role assignments to add to the group. Assignments that already exist are skipped.
-	Add []*ReplaceGroupRoleAssignmentEntry `json:"add,omitempty" url:"-"`
+	Add []*ReplaceGroupRoleAssignmentEntry `json:"add,omitzero" url:"-"`
 	// Remove is role assignments to remove from the group. Entries that match no assignment are skipped.
-	Remove []*ReplaceGroupRoleAssignmentEntry `json:"remove,omitempty" url:"-"`
+	Remove []*ReplaceGroupRoleAssignmentEntry `json:"remove,omitzero" url:"-"`
 }
 
 // PatchGroupRoleAssignments update role assignments for a group
@@ -362,9 +362,9 @@ func (s *AuthorizationService) AssignRole(ctx context.Context, organizationMembe
 // AuthorizationUpdateRoleAssignmentsParams contains the parameters for UpdateRoleAssignments.
 type AuthorizationUpdateRoleAssignmentsParams struct {
 	// Add is role assignments to add to the organization membership. Assignments that already exist are skipped.
-	Add []*PatchRoleAssignmentEntry `json:"add,omitempty" url:"-"`
+	Add []*PatchRoleAssignmentEntry `json:"add,omitzero" url:"-"`
 	// Remove is role assignments to remove from the organization membership. Entries that match no assignment are skipped. Roles granted through a group cannot be removed.
-	Remove []*PatchRoleAssignmentEntry `json:"remove,omitempty" url:"-"`
+	Remove []*PatchRoleAssignmentEntry `json:"remove,omitzero" url:"-"`
 }
 
 // UpdateRoleAssignments for an organization membership
@@ -581,9 +581,13 @@ func (s *AuthorizationService) SetOrganizationRolePermissions(ctx context.Contex
 
 // RemoveOrganizationRolePermission remove a permission from a custom role
 // Remove a single permission from a custom role by its slug.
-func (s *AuthorizationService) RemoveOrganizationRolePermission(ctx context.Context, organizationID string, slug string, permissionSlug string, opts ...RequestOption) error {
-	_, err := s.client.request(ctx, "DELETE", fmt.Sprintf("/authorization/organizations/%s/roles/%s/permissions/%s", url.PathEscape(organizationID), url.PathEscape(slug), url.PathEscape(permissionSlug)), nil, nil, nil, opts)
-	return err
+func (s *AuthorizationService) RemoveOrganizationRolePermission(ctx context.Context, organizationID string, slug string, permissionSlug string, opts ...RequestOption) (*Role, error) {
+	var result Role
+	_, err := s.client.request(ctx, "DELETE", fmt.Sprintf("/authorization/organizations/%s/roles/%s/permissions/%s", url.PathEscape(organizationID), url.PathEscape(slug), url.PathEscape(permissionSlug)), nil, nil, &result, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
 }
 
 // GetResourceByExternalID get a resource by external ID

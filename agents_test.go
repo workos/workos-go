@@ -213,7 +213,6 @@ func TestAgents_UpdateAttempts(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	require.Equal(t, "agent_reg_01EHWNCE74X7JSDV0X3SZ3KJNY", result.ID)
-	require.Equal(t, "BCDF-GHJK", result.UserCode)
 }
 
 func TestAgents_CreateValidate(t *testing.T) {

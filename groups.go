@@ -172,9 +172,9 @@ func (s *GroupService) CreateOrganizationMembership(ctx context.Context, organiz
 // GroupsUpdateOrganizationMembershipsParams contains the parameters for UpdateOrganizationMemberships.
 type GroupsUpdateOrganizationMembershipsParams struct {
 	// Add is the IDs of the organization memberships to add to the group. Adding a membership that's already in the group has no effect.
-	Add []string `json:"add,omitempty" url:"-"`
+	Add []string `json:"add,omitzero" url:"-"`
 	// Remove is the IDs of the organization memberships to remove from the group. Removing a membership that isn't in the group has no effect.
-	Remove []string `json:"remove,omitempty" url:"-"`
+	Remove []string `json:"remove,omitzero" url:"-"`
 }
 
 // UpdateOrganizationMemberships update Group members

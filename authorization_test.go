@@ -568,13 +568,23 @@ func TestAuthorization_RemoveOrganizationRolePermission(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "DELETE", r.Method)
 		require.Equal(t, "/authorization/organizations/test_organizationId/roles/test_slug/permissions/test_permissionSlug", r.URL.Path)
-		w.WriteHeader(http.StatusNoContent)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		fixture, err := os.ReadFile("testdata/role.json")
+		if err != nil {
+			t.Fatalf("failed to read fixture: %v", err)
+		}
+		w.Write(fixture)
 	}))
 	defer server.Close()
 
 	client := workos.NewClient("sk_test", workos.WithBaseURL(server.URL))
-	err := client.Authorization().RemoveOrganizationRolePermission(context.Background(), "test_organizationId", "test_slug", "test_permissionSlug")
+	result, err := client.Authorization().RemoveOrganizationRolePermission(context.Background(), "test_organizationId", "test_slug", "test_permissionSlug")
 	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, "role_01EHQMYV6MBK39QC5PZXHY59C3", result.ID)
+	require.Equal(t, "admin", result.Slug)
+	require.Equal(t, "Admin", result.Name)
 }
 
 func TestAuthorization_GetResourceByExternalID(t *testing.T) {
