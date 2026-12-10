@@ -259,10 +259,10 @@ func backoff(attempt int, lastErr error) time.Duration {
 // time.Duration(seconds) * time.Second overflows int64 above this.
 const maxRetryAfterSeconds = int64(math.MaxInt64 / int64(time.Second))
 
-// parseRetryAfterSeconds reads Retry-After as RFC 9110 delay-seconds or an
-// HTTP-date. ok is false when the value is empty or neither form. A date that
-// is not in the future is zero seconds. Delay-seconds keeps strconv.Atoi,
-// including values backoff ignores when they are not positive.
+// parseRetryAfterSeconds reads Retry-After as delay-seconds or an HTTP-date.
+// ok is false when the value is empty or neither form. A date that is not in
+// the future is zero seconds. Integer delay-seconds values are returned as
+// strconv.Atoi parsed them.
 func parseRetryAfterSeconds(header string, now time.Time) (int, bool) {
 	header = strings.TrimSpace(header)
 	if header == "" {
@@ -275,25 +275,18 @@ func parseRetryAfterSeconds(header string, now time.Time) (int, bool) {
 	if err != nil {
 		return 0, false
 	}
-	if !when.After(now) {
+	d := when.Sub(now)
+	if d <= 0 {
 		return 0, true
 	}
-	// Unix seconds, not Time.Sub: a date centuries out wraps a Duration.
-	delta := when.Unix() - now.Unix()
-	if delta < 0 {
-		delta = maxRetryAfterSeconds
-	} else if when.Nanosecond() > now.Nanosecond() {
-		delta++
+	// Time.Sub saturates at the maximum Duration. Ceil to whole seconds, then
+	// cap so backoff's time.Duration(seconds)*time.Second does not overflow.
+	seconds := int64(d / time.Second)
+	if d%time.Second != 0 {
+		seconds++
 	}
-	if delta > maxRetryAfterSeconds {
-		delta = maxRetryAfterSeconds
-	}
-	if delta < 1 {
-		delta = 1
-	}
-	seconds := delta
-	if seconds > int64(math.MaxInt) {
-		seconds = int64(math.MaxInt)
+	if seconds > maxRetryAfterSeconds {
+		seconds = maxRetryAfterSeconds
 	}
 	return int(seconds), true
 }
