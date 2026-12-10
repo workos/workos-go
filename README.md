@@ -14,6 +14,11 @@ Requires Go `1.24+`.
 go get github.com/workos/workos-go/v10
 ```
 
+These guides show how to upgrade to a major version:
+
+- [V11 Migration Guide](docs/V11_MIGRATION_GUIDE.md)
+- [V7 Migration Guide](docs/V7_MIGRATION_GUIDE.md)
+
 ## Usage
 
 ```go
@@ -188,8 +193,7 @@ All API resources are accessed through service accessors on the `Client`:
 | `OrganizationMembership()`   | Organization membership management           |
 | `Organizations()`            | Organization CRUD                            |
 | `Passwordless()`             | Passwordless authentication sessions         |
-| `Pipes()`                    | Data integration pipes                       |
-| `PipesProvider()`            | Organization data integration configuration  |
+| `Pipes()`                    | Data integration pipes and their organization configuration |
 | `Radar()`                    | Radar risk assessment and list management    |
 | `SSO()`                      | Single Sign-On connections and profiles      |
 | `UserManagement()`           | Users, invitations, auth methods             |
