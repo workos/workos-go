@@ -2,7 +2,7 @@
 
 # WorkOS Go Library
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/workos/workos-go/v10.svg)](https://pkg.go.dev/github.com/workos/workos-go/v10)
+[![Go Reference](https://pkg.go.dev/badge/github.com/workos/workos-go/v11.svg)](https://pkg.go.dev/github.com/workos/workos-go/v11)
 
 The WorkOS Go library provides a flat, root-level `workos` package for applications written in Go.
 
@@ -11,7 +11,7 @@ The WorkOS Go library provides a flat, root-level `workos` package for applicati
 Requires Go `1.24+`.
 
 ```bash
-go get github.com/workos/workos-go/v10
+go get github.com/workos/workos-go/v11
 ```
 
 These guides show how to upgrade to a major version:
@@ -28,7 +28,7 @@ import (
 	"context"
 	"log"
 
-	"github.com/workos/workos-go/v10"
+	"github.com/workos/workos-go/v11"
 )
 
 func main() {
@@ -474,5 +474,5 @@ This SDK is a Go library that uses a flat package layout at the module root rath
 Import the root package:
 
 ```go
-import "github.com/workos/workos-go/v10"
+import "github.com/workos/workos-go/v11"
 ```

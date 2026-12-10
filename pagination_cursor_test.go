@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	workos "github.com/workos/workos-go/v10"
+	workos "github.com/workos/workos-go/v11"
 )
 
 type cursorTransport func(*http.Request) (*http.Response, error)
