@@ -4,8 +4,11 @@ package workos
 
 import (
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -65,6 +68,96 @@ func TestRetry_RetryAfterHeaderRespected(t *testing.T) {
 	// Retry-After: 1 should cause at least ~1s delay
 	if elapsed < 900*time.Millisecond {
 		t.Fatalf("expected retry delay of ~1s, got: %s", elapsed)
+	}
+}
+
+func TestParseAPIError_RetryAfterHTTPDate(t *testing.T) {
+	now := time.Now().UTC()
+	cases := []struct {
+		name    string
+		status  int
+		header  string
+		wantMin int
+		wantMax int
+	}{
+		{
+			name:    "delay-seconds",
+			status:  http.StatusTooManyRequests,
+			header:  "30",
+			wantMin: 30,
+			wantMax: 30,
+		},
+		{
+			name:    "http-date",
+			status:  http.StatusTooManyRequests,
+			header:  now.Add(30 * time.Second).Format(http.TimeFormat),
+			wantMin: 29,
+			wantMax: 31,
+		},
+		{
+			name:    "http-date-503",
+			status:  http.StatusServiceUnavailable,
+			header:  now.Add(30 * time.Second).Format(http.TimeFormat),
+			wantMin: 29,
+			wantMax: 31,
+		},
+		{
+			name:    "past-http-date",
+			status:  http.StatusTooManyRequests,
+			header:  now.Add(-time.Hour).Format(http.TimeFormat),
+			wantMin: 0,
+			wantMax: 0,
+		},
+		{
+			name:    "unparseable",
+			status:  http.StatusTooManyRequests,
+			header:  "soon",
+			wantMin: 0,
+			wantMax: 0,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := &http.Response{
+				StatusCode: tc.status,
+				Header:     http.Header{"Retry-After": []string{tc.header}},
+				Body:       io.NopCloser(strings.NewReader(`{"message":"slow down"}`)),
+			}
+			err := parseAPIError(resp)
+			var apiErr *APIError
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("parseAPIError() type %T, want *APIError in the chain", err)
+			}
+			if apiErr.RetryAfter < tc.wantMin || apiErr.RetryAfter > tc.wantMax {
+				t.Fatalf("RetryAfter = %d, want %d..%d (header %q)", apiErr.RetryAfter, tc.wantMin, tc.wantMax, tc.header)
+			}
+		})
+	}
+}
+
+func TestBackoff_HTTPDateRetryAfter(t *testing.T) {
+	when := time.Now().Add(30 * time.Second).UTC().Format(http.TimeFormat)
+	resp := &http.Response{
+		StatusCode: http.StatusServiceUnavailable,
+		Header:     http.Header{"Retry-After": []string{when}},
+		Body:       io.NopCloser(strings.NewReader(`{"message":"unavailable"}`)),
+	}
+	wait := backoff(1, parseAPIError(resp))
+	if wait < 29*time.Second || wait > 31*time.Second {
+		t.Fatalf("backoff = %s, want about 30s from the HTTP-date Retry-After", wait)
+	}
+}
+
+func TestBackoff_FarFutureHTTPDateDoesNotWrap(t *testing.T) {
+	resp := &http.Response{
+		StatusCode: http.StatusTooManyRequests,
+		Header:     http.Header{"Retry-After": []string{"Fri, 31 Dec 9999 23:59:59 GMT"}},
+		Body:       io.NopCloser(strings.NewReader(`{"message":"later"}`)),
+	}
+	wait := backoff(1, parseAPIError(resp))
+	// Exponential backoff tops out at 30s. A wrapped Duration is negative or tiny.
+	if wait <= 30*time.Second {
+		t.Fatalf("backoff = %s, want a wait past the exponential cap for a far-future HTTP-date", wait)
 	}
 }
 
