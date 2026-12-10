@@ -1,5 +1,64 @@
 # Changelog
 
+## [11.0.0](https://github.com/workos/workos-go/compare/v10.8.0...v11.0.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* The [v11 migration guide](https://github.com/workos/workos-go/blob/main/docs/V11_MIGRATION_GUIDE.md) shows how to update your code for each breaking change in 11.0.0. The module path is now `github.com/workos/workos-go/v11`, and the module needs Go 1.24 or later. The compiler reports each API change as an error. It gives no error for one change: the SDK now sends an empty list or an empty map in a request. ([#669](https://github.com/workos/workos-go/issues/669))
+* **radar:** Change radar API surface ([#668](https://github.com/workos/workos-go/issues/668))
+* **pipes:** Change Pipes API surface ([#663](https://github.com/workos/workos-go/issues/663))
+* **api_keys:** SDK surface change: Symbol "APIKeyCreatedDataOwner.organization_id" was removed ([#663](https://github.com/workos/workos-go/issues/663))
+* **session:** The session functions now accept each algorithm that the JWKS key of the token can verify, and not only `RS256`. The SDK now reads only the exact header names `alg` and `kid`. No public name, parameter or return type changes. ([#659](https://github.com/workos/workos-go/issues/659))
+
+### Features
+
+* **agents:** Add endpoint `GET /agents/registrations` ([#655](https://github.com/workos/workos-go/issues/655)) ([ee4116a](https://github.com/workos/workos-go/commit/ee4116acc04852666c9ce60bde2dc0d1eb68bab3))
+* **agents:** Update agents API surface ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* **api_keys:** SDK surface change: Symbol "APIKeyCreatedDataOwner.organization_id" was removed ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* **connect:** Add Connect API surface ([#655](https://github.com/workos/workos-go/issues/655)) ([ee4116a](https://github.com/workos/workos-go/commit/ee4116acc04852666c9ce60bde2dc0d1eb68bab3))
+* **connect:** Add Connect API surface ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* **directory_sync:** Change directory sync API surface ([#652](https://github.com/workos/workos-go/issues/652)) ([6481664](https://github.com/workos/workos-go/commit/6481664e1e2a101bea929a576c7266b06159cc92))
+* **events:** Add events API surface ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* **organizations:** Add `deprecated_events` to `ErrorBodyCode` ([#668](https://github.com/workos/workos-go/issues/668)) ([5f23e19](https://github.com/workos/workos-go/commit/5f23e19b7afa00408aabcd82d03c18abedcfd43e))
+* **organizations:** Add organization API surface ([#655](https://github.com/workos/workos-go/issues/655)) ([ee4116a](https://github.com/workos/workos-go/commit/ee4116acc04852666c9ce60bde2dc0d1eb68bab3))
+* **organizations:** Add organization API surface ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* **pipes:** Add `none` to `DataIntegrationCustomProviderAuthenticateVia` ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* **pipes:** Change Pipes API surface ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* **protected_resources:** Add protected resources API surface ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* **radar:** Change radar API surface ([#668](https://github.com/workos/workos-go/issues/668)) ([5f23e19](https://github.com/workos/workos-go/commit/5f23e19b7afa00408aabcd82d03c18abedcfd43e))
+* **session:** accept each JWT algorithm that the JWKS key can verify ([#659](https://github.com/workos/workos-go/issues/659)) ([8c24b56](https://github.com/workos/workos-go/commit/8c24b56996ef264d7f714936c26a5cf527341051))
+* **sso:** Add SSO API surface ([#652](https://github.com/workos/workos-go/issues/652)) ([6481664](https://github.com/workos/workos-go/commit/6481664e1e2a101bea929a576c7266b06159cc92))
+* **user_management:** Add user management API surface ([#655](https://github.com/workos/workos-go/issues/655)) ([ee4116a](https://github.com/workos/workos-go/commit/ee4116acc04852666c9ce60bde2dc0d1eb68bab3))
+* **user_management:** Add user management operations and models ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* **vault:** Add vault operations and models ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* **webhooks:** Add model `DeprecatedEventsErrorBody` ([#668](https://github.com/workos/workos-go/issues/668)) ([5f23e19](https://github.com/workos/workos-go/commit/5f23e19b7afa00408aabcd82d03c18abedcfd43e))
+* **webhooks:** Add webhook API surface ([#652](https://github.com/workos/workos-go/issues/652)) ([6481664](https://github.com/workos/workos-go/commit/6481664e1e2a101bea929a576c7266b06159cc92))
+* **webhooks:** Update webhook API surface ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* **workload-identity:** Add workload identity federation ([#651](https://github.com/workos/workos-go/issues/651)) ([888e4df](https://github.com/workos/workos-go/commit/888e4dfdae4852749b95dd3cd44769823bc86d9c))
+
+
+### Bug Fixes
+
+* **agents:** Change the type of `ClaimViewResponse.user_code` ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* clear before cursor when advancing pagination ([#654](https://github.com/workos/workos-go/issues/654)) ([af0f170](https://github.com/workos/workos-go/commit/af0f170d2d84652446a55253c67be3887704732f))
+* **connect:** Change errors for endpoint `POST /authkit/oauth2/complete` ([#655](https://github.com/workos/workos-go/issues/655)) ([ee4116a](https://github.com/workos/workos-go/commit/ee4116acc04852666c9ce60bde2dc0d1eb68bab3))
+* **deps:crypto:** update module github.com/golang-jwt/jwt/v5 to v5.4.0 ([#660](https://github.com/workos/workos-go/issues/660)) ([d62965c](https://github.com/workos/workos-go/commit/d62965c952d509245aac00fc8b1ae770611ce2ef))
+* **events:** Updated model `EventSchema` ([#652](https://github.com/workos/workos-go/issues/652)) ([6481664](https://github.com/workos/workos-go/commit/6481664e1e2a101bea929a576c7266b06159cc92))
+* **events:** Updated model `EventSchema` ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* keep WithTimeout as a deadline across retries ([#657](https://github.com/workos/workos-go/issues/657)) ([f0642a5](https://github.com/workos/workos-go/commit/f0642a5e5464917b8bbb5b01ae0113cb06d3f403))
+* **session:** accept ES256 access tokens and ignore unknown JWKS keys ([#656](https://github.com/workos/workos-go/issues/656)) ([633a03a](https://github.com/workos/workos-go/commit/633a03af4f96111732b844d5dca7d2e35149686e))
+* **session:** reject an access token that has no exp claim ([#658](https://github.com/workos/workos-go/issues/658)) ([e5e784a](https://github.com/workos/workos-go/commit/e5e784ae7a0fbadbe582b891bf837843643f24fb))
+* **sso:** Update SSO API surface ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* **user_management:** Change errors for endpoint `POST /user_management/authenticate` ([#655](https://github.com/workos/workos-go/issues/655)) ([ee4116a](https://github.com/workos/workos-go/commit/ee4116acc04852666c9ce60bde2dc0d1eb68bab3))
+* **user_management:** Update user management API surface ([#663](https://github.com/workos/workos-go/issues/663)) ([49d04e1](https://github.com/workos/workos-go/commit/49d04e1ef0aaad0ec36103e05f67ed08eb938c0a))
+* **webhooks:** Update webhook API surface ([#668](https://github.com/workos/workos-go/issues/668)) ([5f23e19](https://github.com/workos/workos-go/commit/5f23e19b7afa00408aabcd82d03c18abedcfd43e))
+
+
+### Documentation
+
+* Add the v11 migration guide and correct the 11.0.0 release notes ([#669](https://github.com/workos/workos-go/issues/669)) ([e68b8d4](https://github.com/workos/workos-go/commit/e68b8d47a2ba8a64eb7c4f481436aa4213f21427))
+
 ## [10.8.0](https://github.com/workos/workos-go/compare/v10.7.0...v10.8.0) (2026-11-13)
 
 ### Bug Fixes
