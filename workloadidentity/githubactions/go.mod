@@ -1,3 +1,3 @@
 module github.com/workos/workos-go/workloadidentity/githubactions
 
-go 1.23
+go 1.24
