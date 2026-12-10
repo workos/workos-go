@@ -1,6 +1,6 @@
 {
   ".": "11.0.0",
-  "workloadidentity/githubactions": "0.1.0",
+  "workloadidentity/githubactions": "0.1.1",
   "workloadidentity/gcp": "0.1.1",
   "workloadidentity/aws": "0.1.0"
 }
