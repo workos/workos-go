@@ -37,3 +37,31 @@ func ExampleIterator() {
 		log.Fatal(err)
 	}
 }
+
+func ExampleIterator_FirstPage() {
+	client := workos.NewClient("sk_example_api_key")
+
+	limit := 10
+	page, err := client.Organizations().List(context.Background(), &workos.OrganizationsListParams{
+		PaginationParams: workos.PaginationParams{Limit: &limit},
+	}).FirstPage()
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, org := range page.Data {
+		fmt.Println(org.Name)
+	}
+
+	// Pass page.After to get the next page.
+	if page.After != nil {
+		next, err := client.Organizations().List(context.Background(), &workos.OrganizationsListParams{
+			PaginationParams: workos.PaginationParams{Limit: &limit, After: page.After},
+		}).FirstPage()
+		if err != nil {
+			log.Fatal(err)
+		}
+		for _, org := range next.Data {
+			fmt.Println(org.Name)
+		}
+	}
+}

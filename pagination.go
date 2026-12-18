@@ -19,6 +19,18 @@ type listMetadata struct {
 	After  *string `json:"after"`
 }
 
+// Page is one page of results from a list endpoint.
+type Page[T any] struct {
+	// Data contains the items in the page.
+	Data []T
+	// Before is the cursor for the previous page. It is nil when the API
+	// returns no cursor.
+	Before *string
+	// After is the cursor for the next page. It is nil when the API returns
+	// no cursor.
+	After *string
+}
+
 // Iterator provides auto-pagination over list endpoints.
 //
 // Example usage:
@@ -92,18 +104,9 @@ func (it *Iterator[T]) Next() bool {
 		return false
 	}
 
-	params := withCursorAndDefaults(it.params, it.cursor, it.after, it.defaults)
-
-	var rawResp json.RawMessage
-	_, err := it.client.request(it.ctx, it.method, it.path, params, nil, &rawResp, it.opts)
+	page, err := it.fetchPage(it.after)
 	if err != nil {
 		it.err = err
-		return false
-	}
-
-	var page listResponse[T]
-	if err := json.Unmarshal(rawResp, &page); err != nil {
-		it.err = fmt.Errorf("workos: failed to decode page: %w", err)
 		return false
 	}
 
@@ -135,6 +138,56 @@ func (it *Iterator[T]) Err() error {
 // iteration across process restarts by passing it as the "after" parameter.
 func (it *Iterator[T]) Cursor() *string {
 	return it.after
+}
+
+// FirstPage gets one page and returns its items with the Before and After
+// cursors. Use it to control pagination yourself, for example to show
+// "Previous" and "Next" links.
+//
+// The list parameters select the page. To get an adjacent page, make a new
+// list call with a cursor from this page as the "before" or "after" parameter.
+//
+// FirstPage sends one request for each call. It does not change the position
+// of the iterator or the result of Err.
+//
+// Example usage:
+//
+//	page, err := client.Organizations().List(ctx, &workos.OrganizationsListParams{}).FirstPage()
+//	if err != nil {
+//	    log.Fatal(err)
+//	}
+//	for _, org := range page.Data {
+//	    fmt.Println(org.Name)
+//	}
+func (it *Iterator[T]) FirstPage() (*Page[T], error) {
+	page, err := it.fetchPage(nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Page[T]{
+		Data:   page.Data,
+		Before: page.ListMetadata.Before,
+		After:  page.ListMetadata.After,
+	}, nil
+}
+
+// fetchPage requests one page. A nil after cursor requests the page that the
+// list parameters select.
+func (it *Iterator[T]) fetchPage(after *string) (*listResponse[T], error) {
+	params := withCursorAndDefaults(it.params, it.cursor, after, it.defaults)
+
+	var rawResp json.RawMessage
+	if _, err := it.client.request(it.ctx, it.method, it.path, params, nil, &rawResp, it.opts); err != nil {
+		return nil, err
+	}
+
+	var page listResponse[T]
+	if err := json.Unmarshal(rawResp, &page); err != nil {
+		return nil, fmt.Errorf("workos: failed to decode page: %w", err)
+	}
+
+	return &page, nil
 }
 
 func withCursorAndDefaults(params any, cursor string, after *string, defaults map[string]string) any {
