@@ -239,6 +239,29 @@ if err := iter.Err(); err != nil {
 }
 ```
 
+To control pagination yourself, call `FirstPage()`. It gets one page and returns the items with the `Before` and `After` cursors:
+
+```go
+page, err := client.Organizations().List(ctx, &workos.OrganizationsListParams{}).FirstPage()
+if err != nil {
+	log.Fatal(err)
+}
+for _, org := range page.Data {
+	fmt.Println(org.Name)
+}
+
+// Pass page.After to get the next page. Pass page.Before to get the previous page.
+if page.After != nil {
+	next, err := client.Organizations().List(ctx, &workos.OrganizationsListParams{
+		PaginationParams: workos.PaginationParams{After: page.After},
+	}).FirstPage()
+	if err != nil {
+		log.Fatal(err)
+	}
+	_ = next
+}
+```
+
 ## Webhook Verification
 
 Manage webhook endpoints with `client.Webhooks()`. Verify incoming webhook payloads with `workos.NewWebhookVerifier(...)`:

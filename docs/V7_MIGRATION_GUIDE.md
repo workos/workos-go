@@ -257,7 +257,7 @@ What changed:
 - `ListMetadata` is no longer returned to callers
 - Existing code that stored cursors, exposed `before` / `after`, or rendered explicit next-page controls needs to be rewritten
 
-If you were using manual cursor management, this branch does not currently provide a drop-in page object replacement.
+If you were using manual cursor management, this branch does not currently provide a drop-in page object replacement. Later versions have `Iterator.FirstPage()`. It returns one page with the `Before` and `After` cursors of that page.
 
 ## 5. AuthKit And SSO URL Helpers Changed
 

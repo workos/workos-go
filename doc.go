@@ -64,6 +64,9 @@
 // Call Next() to advance, Current() to read the item, and Err() to check for
 // errors after iteration.
 //
+// To control pagination yourself, call FirstPage(). It gets one page and
+// returns the items with the Before and After cursors.
+//
 // # Retry
 //
 // The client automatically retries on 429 and 5xx status codes with exponential
