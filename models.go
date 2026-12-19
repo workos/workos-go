@@ -76,47 +76,6 @@ type CreateM2MApplication struct {
 	OrganizationID string `json:"organization_id"`
 }
 
-// AuditLogEventActor represents an audit log event actor.
-type AuditLogEventActor struct {
-	// ID is actor identifier.
-	ID string `json:"id"`
-	// Type is actor type.
-	Type string `json:"type"`
-	// Name is optional actor name.
-	Name *string `json:"name,omitempty"`
-	// Metadata is additional data associated with the event or entity.
-	Metadata map[string]interface{} `json:"metadata,omitzero"`
-}
-
-// AuditLogEventTarget is an alias for AuditLogEventActor.
-type AuditLogEventTarget = AuditLogEventActor
-
-// AuditLogEventContext represents an audit log event context.
-type AuditLogEventContext struct {
-	// Location is ip Address or some other geolocation identifier.
-	Location string `json:"location"`
-	// UserAgent is user agent string.
-	UserAgent *string `json:"user_agent,omitempty"`
-}
-
-// AuditLogEvent represents an audit log event.
-type AuditLogEvent struct {
-	// Action is identifier of what happened.
-	Action string `json:"action"`
-	// OccurredAt is iso-8601 timestamp of when the action occurred. When omitted, defaults to the time WorkOS receives the event. Explicit JSON null is rejected.
-	OccurredAt *string `json:"occurred_at,omitempty"`
-	// Actor is the entity that performed the action.
-	Actor *AuditLogEventActor `json:"actor"`
-	// Targets is the resources affected by the action.
-	Targets []*AuditLogEventTarget `json:"targets"`
-	// Context is additional context about where and how the action occurred.
-	Context *AuditLogEventContext `json:"context"`
-	// Metadata is additional data associated with the event or entity.
-	Metadata map[string]interface{} `json:"metadata,omitzero"`
-	// Version is what schema version the event is associated with.
-	Version *int `json:"version,omitempty"`
-}
-
 // UpdateAuditLogsRetentionWithRetentionPeriod represents an update audit logs retention with retention period.
 type UpdateAuditLogsRetentionWithRetentionPeriod struct {
 	// RetentionPeriod is the period Audit Log events will be retained. Valid values are `1_MONTH` through `11_MONTHS` in one-month increments and `1_YEAR` through `10_YEARS` in one-year increments. Mutually exclusive with `retention_period_in_days`.
@@ -130,12 +89,6 @@ type UpdateAuditLogsRetentionWithRetentionPeriodInDays struct {
 	// Deprecated: use `retention_period` instead.
 	RetentionPeriodInDays int `json:"retention_period_in_days"`
 }
-
-// AuditLogSchemaActorInput is an alias for AuditLogSchemaActor.
-type AuditLogSchemaActorInput = AuditLogSchemaActor
-
-// AuditLogSchemaTargetInput is an alias for AuditLogSchemaTarget.
-type AuditLogSchemaTargetInput = AuditLogSchemaTarget
 
 // ReplaceGroupRoleAssignmentEntry is an alias for PatchRoleAssignmentEntry.
 type ReplaceGroupRoleAssignmentEntry = PatchRoleAssignmentEntry
@@ -376,6 +329,53 @@ type UpdateUserOrganizationMembershipWithRoleSlugs struct {
 	RoleSlugs []string `json:"role_slugs"`
 }
 
+// AuditLogEventActor represents an audit log event actor.
+type AuditLogEventActor struct {
+	// ID is actor identifier.
+	ID string `json:"id"`
+	// Type is actor type.
+	Type string `json:"type"`
+	// Name is optional actor name.
+	Name *string `json:"name,omitempty"`
+	// Metadata is additional data associated with the event or entity.
+	Metadata map[string]interface{} `json:"metadata,omitzero"`
+}
+
+// AuditLogEventTarget is an alias for AuditLogEventActor.
+type AuditLogEventTarget = AuditLogEventActor
+
+// AuditLogEventContext represents an audit log event context.
+type AuditLogEventContext struct {
+	// Location is ip Address or some other geolocation identifier.
+	Location string `json:"location"`
+	// UserAgent is user agent string.
+	UserAgent *string `json:"user_agent,omitempty"`
+}
+
+// AuditLogEvent represents an audit log event.
+type AuditLogEvent struct {
+	// Action is identifier of what happened.
+	Action string `json:"action"`
+	// OccurredAt is iso-8601 timestamp of when the action occurred. When omitted, defaults to the time WorkOS receives the event. Explicit JSON null is rejected.
+	OccurredAt *string `json:"occurred_at,omitempty"`
+	// Actor is the entity that performed the action.
+	Actor *AuditLogEventActor `json:"actor"`
+	// Targets is the resources affected by the action.
+	Targets []*AuditLogEventTarget `json:"targets"`
+	// Context is additional context about where and how the action occurred.
+	Context *AuditLogEventContext `json:"context"`
+	// Metadata is additional data associated with the event or entity.
+	Metadata map[string]interface{} `json:"metadata,omitzero"`
+	// Version is what schema version the event is associated with.
+	Version *int `json:"version,omitempty"`
+}
+
+// AuditLogSchemaActorInput is an alias for AuditLogSchemaActor.
+type AuditLogSchemaActorInput = AuditLogSchemaActor
+
+// AuditLogSchemaTargetInput is an alias for AuditLogSchemaTarget.
+type AuditLogSchemaTargetInput = AuditLogSchemaTarget
+
 // ErrorBodyWithCode is an alias for ApplicationTokenExchangeFailedDataError.
 type ErrorBodyWithCode = ApplicationTokenExchangeFailedDataError
 
@@ -424,30 +424,6 @@ type ErrorBodyWithCodeFieldError struct {
 	Code string `json:"code"`
 	// Field is the field that failed validation.
 	Field string `json:"field"`
-}
-
-// ErrorBodyWithCodeInstancePathErrors represents an error body with code instance path errors.
-type ErrorBodyWithCodeInstancePathErrors struct {
-	// Errors is the list of validation errors.
-	Errors []*ErrorBodyWithCodeInstancePathError `json:"errors"`
-	// Message is a human-readable description of the error.
-	Message string `json:"message"`
-	// Code is the error code identifying the type of error.
-	Code string `json:"code"`
-}
-
-// ErrorBodyWithCodeInstancePathError represents an error body with code instance path error.
-type ErrorBodyWithCodeInstancePathError struct {
-	// InstancePath is the JSON path to the invalid field in the event payload.
-	InstancePath string `json:"instancePath"`
-}
-
-// ErrorBodyWithErrorMessageList represents an error body with error message list.
-type ErrorBodyWithErrorMessageList struct {
-	// Message is a list of human-readable error messages describing the validation failures.
-	Message []string `json:"message"`
-	// Error is the error type.
-	Error string `json:"error"`
 }
 
 // TooManyFailedVerificationAttemptsErrorBodyWithRetryAfter represents a too many failed verification attempts error body with retry after.
@@ -637,6 +613,30 @@ type InsufficientScopeErrorBodyWithRequiredScope struct {
 	Message string `json:"message"`
 	// RequiredScope is the scope the API key needs for this request. Absent when no scope would allow it.
 	RequiredScope *string `json:"required_scope,omitempty"`
+}
+
+// ErrorBodyWithErrorMessageList represents an error body with error message list.
+type ErrorBodyWithErrorMessageList struct {
+	// Message is a list of human-readable error messages describing the validation failures.
+	Message []string `json:"message"`
+	// Error is the error type.
+	Error string `json:"error"`
+}
+
+// ErrorBodyWithCodeInstancePathErrors represents an error body with code instance path errors.
+type ErrorBodyWithCodeInstancePathErrors struct {
+	// Errors is the list of validation errors.
+	Errors []*ErrorBodyWithCodeInstancePathError `json:"errors"`
+	// Message is a human-readable description of the error.
+	Message string `json:"message"`
+	// Code is the error code identifying the type of error.
+	Code string `json:"code"`
+}
+
+// ErrorBodyWithCodeInstancePathError represents an error body with code instance path error.
+type ErrorBodyWithCodeInstancePathError struct {
+	// InstancePath is the JSON path to the invalid field in the event payload.
+	InstancePath string `json:"instancePath"`
 }
 
 // UnauthorizedErrorBody represents an unauthorized error body.
@@ -1886,62 +1886,10 @@ type NewConnectApplicationSecret struct {
 	Secret string `json:"secret"`
 }
 
-// AuditLogEventCreateResponse represents an audit log event create response.
-type AuditLogEventCreateResponse struct {
-	// Success is whether the Audit Log event was created successfully.
-	Success bool `json:"success"`
-}
-
-// AuditLogExport represents an audit log export.
-type AuditLogExport struct {
-	// Object distinguishes the Audit Log Export object.
-	Object string `json:"object"`
-	// ID is the unique ID of the Audit Log Export.
-	ID string `json:"id"`
-	// State is the state of the export. Possible values: pending, ready, error, expired.
-	State AuditLogExportState `json:"state"`
-	// URL is a URL to the CSV file. Only defined when the Audit Log Export is ready.
-	URL *string `json:"url,omitempty"`
-	// CreatedAt is an ISO 8601 timestamp.
-	CreatedAt string `json:"created_at"`
-	// UpdatedAt is an ISO 8601 timestamp.
-	UpdatedAt string `json:"updated_at"`
-}
-
 // AuditLogsRetention represents an audit logs retention.
 type AuditLogsRetention struct {
 	// RetentionPeriodInDays is the number of days Audit Log events will be retained before being permanently deleted. Valid values are 30 through 330 in 30-day increments and 365 through 3650 in 365-day increments.
 	RetentionPeriodInDays *int `json:"retention_period_in_days"`
-}
-
-// AuditLogSchema represents an audit log schema.
-type AuditLogSchema struct {
-	// Object distinguishes the Audit Log Schema object.
-	Object string `json:"object"`
-	// Version is the version of the schema.
-	Version int `json:"version"`
-	// Actor is the metadata schema for the actor.
-	Actor *AuditLogSchemaActor `json:"actor,omitempty"`
-	// Targets is the list of targets for the schema.
-	Targets []*AuditLogSchemaTarget `json:"targets"`
-	// Metadata is additional data associated with the event or entity.
-	Metadata map[string]interface{} `json:"metadata,omitzero"`
-	// CreatedAt is the timestamp when the Audit Log Schema was created.
-	CreatedAt string `json:"created_at"`
-}
-
-// AuditLogAction represents an audit log action.
-type AuditLogAction struct {
-	// Object distinguishes the Audit Log Action object.
-	Object string `json:"object"`
-	// Name is identifier of what action was taken.
-	Name string `json:"name"`
-	// Schema is the schema associated with the action.
-	Schema *AuditLogSchema `json:"schema"`
-	// CreatedAt is an ISO 8601 timestamp.
-	CreatedAt string `json:"created_at"`
-	// UpdatedAt is an ISO 8601 timestamp.
-	UpdatedAt string `json:"updated_at"`
 }
 
 // AuthenticationChallenge represents an authentication challenge.
@@ -1982,6 +1930,8 @@ type AuthenticationFactorEnrolled struct {
 	UserID *string `json:"user_id,omitempty"`
 	// Sms is sms-based authentication factor details.
 	Sms *AuthenticationFactorEnrolledSms `json:"sms,omitempty"`
+	// LastVerifiedAt is the timestamp when the authentication factor was last verified, or `null` if it has never been verified.
+	LastVerifiedAt *string `json:"last_verified_at"`
 	// TOTP is totp-based authentication factor details. Includes enrollment secrets only available at creation time.
 	TOTP *AuthenticationFactorEnrolledTOTP `json:"totp,omitempty"`
 	// CreatedAt is an ISO 8601 timestamp.
@@ -2002,6 +1952,8 @@ type AuthenticationFactor struct {
 	UserID *string `json:"user_id,omitempty"`
 	// Sms is sms-based authentication factor details.
 	Sms *AuthenticationFactorSms `json:"sms,omitempty"`
+	// LastVerifiedAt is the timestamp when the authentication factor was last verified, or `null` if it has never been verified.
+	LastVerifiedAt *string `json:"last_verified_at"`
 	// TOTP is totp-based authentication factor details.
 	TOTP *AuthenticationFactorTOTP `json:"totp,omitempty"`
 	// CreatedAt is an ISO 8601 timestamp.
@@ -2509,7 +2461,7 @@ type IssuerTrust struct {
 	// OrganizationID is the ID of the Organization that trusts the issuer.
 	OrganizationID string `json:"organization_id"`
 	// Type is the type of issuer, which identifies who operates it.
-	Type string `json:"type"`
+	Type IssuerTrustType `json:"type"`
 	// Issuer is the issuer URL. ID-JAGs whose `iss` claim equals this URL are exchanged for access tokens scoped to the Organization.
 	Issuer string `json:"issuer"`
 	// Enabled is whether ID-JAGs from the issuer are accepted. A trust is created disabled.
@@ -2550,8 +2502,8 @@ type PipeConnectedAccount struct {
 	State PipeConnectedAccountState `json:"state"`
 	// EstablishedByUserID is the ID of the User whose authorization established the connected account, or null when it is developer-managed, its establisher is unknown, or the establishing member left the organization. Historical events may omit this field.
 	EstablishedByUserID *string `json:"established_by_user_id,omitempty"`
-	// StateReason is why WorkOS put the connected account in its current state, or null when there is no WorkOS-recorded reason. `establishing_member_membership_ended` means the member who established an organization-owned connection is no longer an active member. Additional values may be added. Historical events may omit this field.
-	StateReason *string `json:"state_reason,omitempty"`
+	// StateReason is why WorkOS put the connected account in its current state, or null when there is no WorkOS-recorded reason. `establishing_member_membership_ended` means the member who established an organization-owned connection is no longer an active member. `client_rejected` means the authorization server of an MCP server refused the OAuth client of the connection while refreshing it. Additional values may be added. Historical events may omit this field.
+	StateReason *PipeConnectedAccountStateReason `json:"state_reason,omitempty"`
 	// CreatedAt is an ISO 8601 timestamp.
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is an ISO 8601 timestamp.
@@ -3498,9 +3450,9 @@ type ApplicationClientAccessDeniedData struct {
 	ClientName string `json:"client_name"`
 	// ClientKind is how the client came to be known: `cimd` for a client identified by a metadata document URL, `dcr` for a dynamically registered client, and `customer_application` for an application registered in WorkOS.
 	ClientKind string `json:"client_kind"`
-	// ProtectedResourceID is the ID of the protected resource that refused the client.
-	ProtectedResourceID string `json:"protected_resource_id"`
-	// Point is where the client was refused: `authorize` for an authorization request, `authorization_code` for an authorization code exchange, and `jwt_bearer` or `claude_id_jag` for a token exchange.
+	// ProtectedResourceID is the ID of the protected resource that refused the client, or `null` when refused by the environment's trusted client list without a protected resource.
+	ProtectedResourceID *string `json:"protected_resource_id"`
+	// Point is where the client was refused: `authorize` for an authorization request, `authorization_code` for an authorization code exchange, and `jwt_bearer`, `claude_id_jag` or `openai_id_jag` for a token exchange. `claude_id_jag` is the exchange of an ID-JAG from a Claude issuer the organization trusts, and `openai_id_jag` of one from an OpenAI issuer.
 	Point string `json:"point"`
 	// AllowedClients is which clients the protected resource admitted when it refused this one: `any`, `verified`, `specific`, or `verified_or_specific`. `any` appears only with the reason `disallowed`.
 	AllowedClients string `json:"allowed_clients"`
@@ -3822,6 +3774,48 @@ type AuthenticationEmailVerificationSucceededData struct {
 	UserID string `json:"user_id"`
 	// Email is the email address of the user.
 	Email string `json:"email"`
+}
+
+// AuthenticationFactorCreated represents an authentication factor created.
+type AuthenticationFactorCreated struct {
+	// Object distinguishes the Event object.
+	Object string `json:"object"`
+	// ID is unique identifier for the event.
+	ID    string `json:"id"`
+	Event string `json:"event"`
+	// Data is the event payload.
+	Data *AuthenticationFactor `json:"data"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string        `json:"created_at"`
+	Context   *EventContext `json:"context,omitempty"`
+}
+
+// AuthenticationFactorDeleted represents an authentication factor deleted.
+type AuthenticationFactorDeleted struct {
+	// Object distinguishes the Event object.
+	Object string `json:"object"`
+	// ID is unique identifier for the event.
+	ID    string `json:"id"`
+	Event string `json:"event"`
+	// Data is the event payload.
+	Data *AuthenticationFactor `json:"data"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string        `json:"created_at"`
+	Context   *EventContext `json:"context,omitempty"`
+}
+
+// AuthenticationFactorVerified represents an authentication factor verified.
+type AuthenticationFactorVerified struct {
+	// Object distinguishes the Event object.
+	Object string `json:"object"`
+	// ID is unique identifier for the event.
+	ID    string `json:"id"`
+	Event string `json:"event"`
+	// Data is the event payload.
+	Data *AuthenticationFactor `json:"data"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string        `json:"created_at"`
+	Context   *EventContext `json:"context,omitempty"`
 }
 
 // AuthenticationMagicAuthFailed represents an authentication magic auth failed.
@@ -7825,8 +7819,9 @@ type ConnectedAccount struct {
 	EstablishedByUserID *string `json:"established_by_user_id,omitempty"`
 	// StateReason is why WorkOS put the connection in its current `state`, or `null` when there is no WorkOS-recorded reason:
 	// - `establishing_member_membership_ended`: The member who established this organization-owned connection is no longer an active member of the organization, so its credentials were cleared. An organization admin must provide new credentials.
+	// - `client_rejected`: The authorization server of an MCP server refused the connection's OAuth client while refreshing it, for example because the client was deleted. The user must reconnect.
 	// Additional values may be added; treat an unrecognized value as an unknown reason.
-	StateReason *string `json:"state_reason,omitempty"`
+	StateReason *ConnectedAccountStateReason `json:"state_reason,omitempty"`
 	// CreatedAt is the timestamp when the connection was created.
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is the timestamp when the connection was last updated.
@@ -8797,6 +8792,58 @@ type ClientAPITokenResponse struct {
 	Token string `json:"token"`
 }
 
+// AuditLogEventCreateResponse represents an audit log event create response.
+type AuditLogEventCreateResponse struct {
+	// Success is whether the Audit Log event was created successfully.
+	Success bool `json:"success"`
+}
+
+// AuditLogExport represents an audit log export.
+type AuditLogExport struct {
+	// Object distinguishes the Audit Log Export object.
+	Object string `json:"object"`
+	// ID is the unique ID of the Audit Log Export.
+	ID string `json:"id"`
+	// State is the state of the export. Possible values: pending, ready, error, expired.
+	State AuditLogExportState `json:"state"`
+	// URL is a URL to the CSV file. Only defined when the Audit Log Export is ready.
+	URL *string `json:"url,omitempty"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string `json:"created_at"`
+	// UpdatedAt is an ISO 8601 timestamp.
+	UpdatedAt string `json:"updated_at"`
+}
+
+// AuditLogSchema represents an audit log schema.
+type AuditLogSchema struct {
+	// Object distinguishes the Audit Log Schema object.
+	Object string `json:"object"`
+	// Version is the version of the schema.
+	Version int `json:"version"`
+	// Actor is the metadata schema for the actor.
+	Actor *AuditLogSchemaActor `json:"actor,omitempty"`
+	// Targets is the list of targets for the schema.
+	Targets []*AuditLogSchemaTarget `json:"targets"`
+	// Metadata is additional data associated with the event or entity.
+	Metadata map[string]interface{} `json:"metadata,omitzero"`
+	// CreatedAt is the timestamp when the Audit Log Schema was created.
+	CreatedAt string `json:"created_at"`
+}
+
+// AuditLogAction represents an audit log action.
+type AuditLogAction struct {
+	// Object distinguishes the Audit Log Action object.
+	Object string `json:"object"`
+	// Name is identifier of what action was taken.
+	Name string `json:"name"`
+	// Schema is the schema associated with the action.
+	Schema *AuditLogSchema `json:"schema"`
+	// CreatedAt is an ISO 8601 timestamp.
+	CreatedAt string `json:"created_at"`
+	// UpdatedAt is an ISO 8601 timestamp.
+	UpdatedAt string `json:"updated_at"`
+}
+
 // SSOAuthorizeURLResponse represents a SSOauth_acr norize url response.
 type SSOAuthorizeURLResponse struct {
 	// URL is an OAuth 2.0 authorization URL.
@@ -8923,6 +8970,20 @@ type JWKSResponseKeys struct {
 
 // SSOTokenResponseOAuthToken is an alias for AuthenticateResponseOAuthToken.
 type SSOTokenResponseOAuthToken = AuthenticateResponseOAuthToken
+
+// AuditLogSchemaActor the metadata schema for the actor.
+type AuditLogSchemaActor struct {
+	// Metadata is the JSON Schema definition for actor metadata.
+	Metadata map[string]interface{} `json:"metadata"`
+}
+
+// AuditLogSchemaTarget represents an audit log schema target.
+type AuditLogSchemaTarget struct {
+	// Type is the type of the target resource.
+	Type string `json:"type"`
+	// Metadata is additional data associated with the event or entity.
+	Metadata map[string]interface{} `json:"metadata,omitzero"`
+}
 
 // AuthenticateResponseImpersonator information about the impersonator if this session was created via impersonation.
 type AuthenticateResponseImpersonator struct {
@@ -9219,20 +9280,6 @@ type AuthenticationFactorEnrolledTOTP struct {
 	URI string `json:"uri"`
 }
 
-// AuditLogSchemaActor the metadata schema for the actor.
-type AuditLogSchemaActor struct {
-	// Metadata is the JSON Schema definition for actor metadata.
-	Metadata map[string]interface{} `json:"metadata"`
-}
-
-// AuditLogSchemaTarget represents an audit log schema target.
-type AuditLogSchemaTarget struct {
-	// Type is the type of the target resource.
-	Type string `json:"type"`
-	// Metadata is additional data associated with the event or entity.
-	Metadata map[string]interface{} `json:"metadata,omitzero"`
-}
-
 // OrganizationAuthorizedConnectApplicationListData represents an organization authorized connect application list data.
 type OrganizationAuthorizedConnectApplicationListData struct {
 	// Object distinguishes the authorized connect application object.
@@ -9242,8 +9289,10 @@ type OrganizationAuthorizedConnectApplicationListData struct {
 	// GrantedScopes is the scopes granted by the user to the application.
 	GrantedScopes []string `json:"granted_scopes"`
 	// OAuthResource is the OAuth resource associated with the authorized connect application, if one was requested.
-	OAuthResource *string             `json:"oauth_resource,omitempty"`
-	Application   *ConnectApplication `json:"application"`
+	OAuthResource *string `json:"oauth_resource,omitempty"`
+	// OrganizationID is the ID of the organization the user authorized the application for.
+	OrganizationID string              `json:"organization_id"`
+	Application    *ConnectApplication `json:"application"`
 	// UserID is the ID of the user who authorized the application.
 	UserID string `json:"user_id"`
 }
@@ -9257,8 +9306,10 @@ type AuthorizedConnectApplicationListData struct {
 	// GrantedScopes is the scopes granted by the user to the application.
 	GrantedScopes []string `json:"granted_scopes"`
 	// OAuthResource is the OAuth resource associated with the authorized connect application, if one was requested.
-	OAuthResource *string             `json:"oauth_resource,omitempty"`
-	Application   *ConnectApplication `json:"application"`
+	OAuthResource *string `json:"oauth_resource,omitempty"`
+	// OrganizationID is the ID of the organization the user selected when authorizing the application, or `null` if the application was authorized without an organization.
+	OrganizationID *string             `json:"organization_id"`
+	Application    *ConnectApplication `json:"application"`
 }
 
 // AgentBlueprintScopedPermission represents an agent blueprint scoped permission.
@@ -9982,8 +10033,9 @@ type DataIntegrationsListResponseDataConnectedAccount struct {
 	EstablishedByUserID *string `json:"established_by_user_id,omitempty"`
 	// StateReason is why WorkOS put the connection in its current `state`, or `null` when there is no WorkOS-recorded reason:
 	// - `establishing_member_membership_ended`: The member who established this organization-owned connection is no longer an active member of the organization, so its credentials were cleared. An organization admin must provide new credentials.
+	// - `client_rejected`: The authorization server of an MCP server refused the connection's OAuth client while refreshing it, for example because the client was deleted. The user must reconnect.
 	// Additional values may be added; treat an unrecognized value as an unknown reason.
-	StateReason *string `json:"state_reason,omitempty"`
+	StateReason *DataIntegrationsListResponseDataConnectedAccountStateReason `json:"state_reason,omitempty"`
 	// CreatedAt is the timestamp when the connection was created.
 	CreatedAt string `json:"created_at"`
 	// UpdatedAt is the timestamp when the connection was last updated.
