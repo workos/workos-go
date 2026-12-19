@@ -145,6 +145,7 @@ const (
 	ErrorBodyCodeNameAlreadyInUse                              ErrorBodyCode = "name_already_in_use"
 	ErrorBodyCodeNoPendingEmailChange                          ErrorBodyCode = "no_pending_email_change"
 	ErrorBodyCodeNotClaudeIssuer                               ErrorBodyCode = "not_claude_issuer"
+	ErrorBodyCodeNotOpenaiIssuer                               ErrorBodyCode = "not_openai_issuer"
 	ErrorBodyCodeOIDCOptionsRequired                           ErrorBodyCode = "oidc_options_required"
 	ErrorBodyCodeOneTimeCodeExpired                            ErrorBodyCode = "one_time_code_expired"
 	ErrorBodyCodeOneTimeCodePreviouslyUsed                     ErrorBodyCode = "one_time_code_previously_used"
@@ -537,6 +538,9 @@ const (
 	CreateWebhookEndpointEventsRadarChallengeCreated                       CreateWebhookEndpointEvents = "radar.challenge_created"
 	CreateWebhookEndpointEventsAuthenticationRadarRiskDetected             CreateWebhookEndpointEvents = "authentication.radar_risk_detected"
 	CreateWebhookEndpointEventsAuthenticationReauthenticationSucceeded     CreateWebhookEndpointEvents = "authentication.reauthentication_succeeded"
+	CreateWebhookEndpointEventsAuthenticationFactorCreated                 CreateWebhookEndpointEvents = "authentication_factor.created"
+	CreateWebhookEndpointEventsAuthenticationFactorDeleted                 CreateWebhookEndpointEvents = "authentication_factor.deleted"
+	CreateWebhookEndpointEventsAuthenticationFactorVerified                CreateWebhookEndpointEvents = "authentication_factor.verified"
 	CreateWebhookEndpointEventsAPIKeyCreated                               CreateWebhookEndpointEvents = "api_key.created"
 	CreateWebhookEndpointEventsAPIKeyRevoked                               CreateWebhookEndpointEvents = "api_key.revoked"
 	CreateWebhookEndpointEventsAPIKeyUpdated                               CreateWebhookEndpointEvents = "api_key.updated"
@@ -779,16 +783,6 @@ const (
 	AgentInstanceSessionStatusExpired AgentInstanceSessionStatus = "expired"
 )
 
-// AuditLogExportState represents audit log export state values.
-type AuditLogExportState string
-
-const (
-	AuditLogExportStatePending AuditLogExportState = "pending"
-	AuditLogExportStateReady   AuditLogExportState = "ready"
-	AuditLogExportStateError   AuditLogExportState = "error"
-	AuditLogExportStateExpired AuditLogExportState = "expired"
-)
-
 // AuthenticationFactorEnrolledType represents authentication factor enrolled type values.
 type AuthenticationFactorEnrolledType string
 
@@ -834,10 +828,13 @@ const (
 	ConnectionTypeGitHubOAuth            ConnectionType = "GitHubOAuth"
 	ConnectionTypeGitLabOAuth            ConnectionType = "GitLabOAuth"
 	ConnectionTypeGoogleOAuth            ConnectionType = "GoogleOAuth"
+	ConnectionTypeAuthentikOIDC          ConnectionType = "AuthentikOIDC"
 	ConnectionTypeGoogleOIDC             ConnectionType = "GoogleOIDC"
 	ConnectionTypeGoogleSAML             ConnectionType = "GoogleSAML"
 	ConnectionTypeIntuitOAuth            ConnectionType = "IntuitOAuth"
 	ConnectionTypeJumpCloudSAML          ConnectionType = "JumpCloudSAML"
+	ConnectionTypeAuthentikSAML          ConnectionType = "AuthentikSAML"
+	ConnectionTypeKeycloakOIDC           ConnectionType = "KeycloakOIDC"
 	ConnectionTypeKeycloakSAML           ConnectionType = "KeycloakSAML"
 	ConnectionTypeLastPassSAML           ConnectionType = "LastPassSAML"
 	ConnectionTypeLinkedInOAuth          ConnectionType = "LinkedInOAuth"
@@ -885,6 +882,7 @@ type ConnectionStatus = ConnectionActivatedDataStatus
 type DirectoryType string
 
 const (
+	DirectoryTypeAuthentikSCIMV20    DirectoryType = "authentik scim v2.0"
 	DirectoryTypeAzureSCIMV20        DirectoryType = "azure scim v2.0"
 	DirectoryTypeBamboohr            DirectoryType = "bamboohr"
 	DirectoryTypeBreatheHr           DirectoryType = "breathe hr"
@@ -941,6 +939,14 @@ const (
 	EventContextActorSourceSystem      EventContextActorSource = "system"
 )
 
+// IssuerTrustType represents issuer trust type values.
+type IssuerTrustType string
+
+const (
+	IssuerTrustTypeClaude IssuerTrustType = "claude"
+	IssuerTrustTypeOpenai IssuerTrustType = "openai"
+)
+
 // PipeConnectedAccountConnectionRole is an alias for ConnectedAccountConnectionRole.
 type PipeConnectedAccountConnectionRole = ConnectedAccountConnectionRole
 
@@ -949,6 +955,9 @@ type PipeConnectedAccountAuthMethod = ConnectedAccountAuthMethod
 
 // PipeConnectedAccountState is an alias for ConnectedAccountInputState.
 type PipeConnectedAccountState = ConnectedAccountInputState
+
+// PipeConnectedAccountStateReason is an alias for ConnectedAccountStateReason.
+type PipeConnectedAccountStateReason = ConnectedAccountStateReason
 
 // ProtectedResourceKind represents protected resource kind values.
 type ProtectedResourceKind string
@@ -1126,10 +1135,13 @@ const (
 	ConnectionActivatedDataConnectionTypeGitHubOAuth            ConnectionActivatedDataConnectionType = "GitHubOAuth"
 	ConnectionActivatedDataConnectionTypeGitLabOAuth            ConnectionActivatedDataConnectionType = "GitLabOAuth"
 	ConnectionActivatedDataConnectionTypeGoogleOAuth            ConnectionActivatedDataConnectionType = "GoogleOAuth"
+	ConnectionActivatedDataConnectionTypeAuthentikOIDC          ConnectionActivatedDataConnectionType = "AuthentikOIDC"
 	ConnectionActivatedDataConnectionTypeGoogleOIDC             ConnectionActivatedDataConnectionType = "GoogleOIDC"
 	ConnectionActivatedDataConnectionTypeGoogleSAML             ConnectionActivatedDataConnectionType = "GoogleSAML"
 	ConnectionActivatedDataConnectionTypeIntuitOAuth            ConnectionActivatedDataConnectionType = "IntuitOAuth"
 	ConnectionActivatedDataConnectionTypeJumpCloudSAML          ConnectionActivatedDataConnectionType = "JumpCloudSAML"
+	ConnectionActivatedDataConnectionTypeAuthentikSAML          ConnectionActivatedDataConnectionType = "AuthentikSAML"
+	ConnectionActivatedDataConnectionTypeKeycloakOIDC           ConnectionActivatedDataConnectionType = "KeycloakOIDC"
 	ConnectionActivatedDataConnectionTypeKeycloakSAML           ConnectionActivatedDataConnectionType = "KeycloakSAML"
 	ConnectionActivatedDataConnectionTypeLastPassSAML           ConnectionActivatedDataConnectionType = "LastPassSAML"
 	ConnectionActivatedDataConnectionTypeLinkedInOAuth          ConnectionActivatedDataConnectionType = "LinkedInOAuth"
@@ -1200,6 +1212,7 @@ type ConnectionSAMLCertificateReplacedDataCertificateCertificateType = Connectio
 type DsyncActivatedDataType string
 
 const (
+	DsyncActivatedDataTypeAuthentikSCIMV20    DsyncActivatedDataType = "authentik scim v2.0"
 	DsyncActivatedDataTypeAzureSCIMV20        DsyncActivatedDataType = "azure scim v2.0"
 	DsyncActivatedDataTypeBamboohr            DsyncActivatedDataType = "bamboohr"
 	DsyncActivatedDataTypeBreatheHr           DsyncActivatedDataType = "breathe hr"
@@ -1543,6 +1556,14 @@ const (
 	ConnectedAccountStateDisconnected         ConnectedAccountState = "disconnected"
 )
 
+// ConnectedAccountStateReason represents connected account state reason values.
+type ConnectedAccountStateReason string
+
+const (
+	ConnectedAccountStateReasonEstablishingMemberMembershipEnded ConnectedAccountStateReason = "establishing_member_membership_ended"
+	ConnectedAccountStateReasonClientRejected                    ConnectedAccountStateReason = "client_rejected"
+)
+
 // DataIntegrationAccessTokenResponseError represents data integration access token response error values.
 type DataIntegrationAccessTokenResponseError string
 
@@ -1781,6 +1802,16 @@ type WaitlistEntryState = UserManagementWaitlistsState
 // WebhookEndpointStatus is an alias for UpdateWebhookEndpointStatus.
 type WebhookEndpointStatus = UpdateWebhookEndpointStatus
 
+// AuditLogExportState represents audit log export state values.
+type AuditLogExportState string
+
+const (
+	AuditLogExportStatePending AuditLogExportState = "pending"
+	AuditLogExportStateReady   AuditLogExportState = "ready"
+	AuditLogExportStateError   AuditLogExportState = "error"
+	AuditLogExportStateExpired AuditLogExportState = "expired"
+)
+
 // ProfileConnectionType is an alias for ConnectionType.
 type ProfileConnectionType = ConnectionType
 
@@ -1944,6 +1975,9 @@ type DataIntegrationsUpsertClientCredentialsRequestConnectionOwner = CreateDataI
 // DataIntegrationsVendCredentialsRequestConnectionOwner is an alias for CreateDataIntegrationOwnership.
 type DataIntegrationsVendCredentialsRequestConnectionOwner = CreateDataIntegrationOwnership
 
+// IssuerTrustsCreateRequestType is an alias for IssuerTrustType.
+type IssuerTrustsCreateRequestType = IssuerTrustType
+
 // ProtectedResourcesCreateRequestKind is an alias for ProtectedResourceKind.
 type ProtectedResourcesCreateRequestKind = ProtectedResourceKind
 
@@ -2021,6 +2055,9 @@ type DataIntegrationsListResponseDataConnectedAccountAuthMethod = ConnectedAccou
 // DataIntegrationsListResponseDataConnectedAccountState is an alias for ConnectedAccountState.
 type DataIntegrationsListResponseDataConnectedAccountState = ConnectedAccountState
 
+// DataIntegrationsListResponseDataConnectedAccountStateReason is an alias for ConnectedAccountStateReason.
+type DataIntegrationsListResponseDataConnectedAccountStateReason = ConnectedAccountStateReason
+
 // AuthorizationAssignment represents authorization assignment values.
 type AuthorizationAssignment string
 
@@ -2059,10 +2096,13 @@ const (
 	ConnectionsConnectionTypeGithubOAuth            ConnectionsConnectionType = "GithubOAuth"
 	ConnectionsConnectionTypeGitLabOAuth            ConnectionsConnectionType = "GitLabOAuth"
 	ConnectionsConnectionTypeGoogleOAuth            ConnectionsConnectionType = "GoogleOAuth"
+	ConnectionsConnectionTypeAuthentikOIDC          ConnectionsConnectionType = "AuthentikOIDC"
 	ConnectionsConnectionTypeGoogleOIDC             ConnectionsConnectionType = "GoogleOIDC"
 	ConnectionsConnectionTypeGoogleSAML             ConnectionsConnectionType = "GoogleSAML"
 	ConnectionsConnectionTypeIntuitOAuth            ConnectionsConnectionType = "IntuitOAuth"
 	ConnectionsConnectionTypeJumpCloudSAML          ConnectionsConnectionType = "JumpCloudSAML"
+	ConnectionsConnectionTypeAuthentikSAML          ConnectionsConnectionType = "AuthentikSAML"
+	ConnectionsConnectionTypeKeycloakOIDC           ConnectionsConnectionType = "KeycloakOIDC"
 	ConnectionsConnectionTypeKeycloakSAML           ConnectionsConnectionType = "KeycloakSAML"
 	ConnectionsConnectionTypeLastPassSAML           ConnectionsConnectionType = "LastPassSAML"
 	ConnectionsConnectionTypeLinkedInOAuth          ConnectionsConnectionType = "LinkedInOAuth"

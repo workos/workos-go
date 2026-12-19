@@ -26,8 +26,8 @@ func (s *OrganizationsIssuerTrustService) List(ctx context.Context, organization
 
 // OrganizationsIssuerTrustsCreateParams contains the parameters for Create.
 type OrganizationsIssuerTrustsCreateParams struct {
-	// Type is the type of issuer, which identifies who operates it.
-	Type string `json:"type" url:"-"`
+	// Type is the type of issuer, which identifies who operates it. `openai` is accepted only when OpenAI-issued auth is enabled for your team.
+	Type IssuerTrustsCreateRequestType `json:"type" url:"-"`
 	// Issuer is the issuer URL. WorkOS fetches the issuer's OpenID configuration to confirm it before creating the trust.
 	Issuer string `json:"issuer" url:"-"`
 }

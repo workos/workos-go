@@ -34,7 +34,7 @@ type VaultCreateDataKeyParams struct {
 }
 
 // CreateDataKey create a data key
-// Generate an isolated encryption key for local encryption operations.
+// Generate a data key for local encryption based on the provided key context. Store the encrypted data key in your application; you can't retrieve it after generation. If the data key is wrapped by a WorkOS-managed key, only an API key from the environment that created it can decrypt the returned `encrypted_keys` value. See [Working across environments](https://workos.com/docs/vault/environments) for the customer-managed key exception.
 func (s *VaultService) CreateDataKey(ctx context.Context, params *VaultCreateDataKeyParams, opts ...RequestOption) (*CreateDataKeyResponse, error) {
 	var result CreateDataKeyResponse
 	_, err := s.client.request(ctx, "POST", "/vault/v1/keys/data-key", nil, params, &result, opts)
@@ -51,7 +51,7 @@ type VaultCreateDecryptParams struct {
 }
 
 // CreateDecrypt decrypt a data key
-// Decrypt a previously encrypted data key from WorkOS Vault.
+// Decrypt a previously encrypted data key from WorkOS Vault. If the data key was wrapped by a WorkOS-managed key, use an API key from the environment that created it. If it was wrapped by a customer-managed key, the calling environment must have the same key configured. A `400` response has an `error` of `No valid key in metadata` or `Invalid request parameters`. See [decrypt errors and troubleshooting](https://workos.com/docs/vault/environments#troubleshoot-decryption).
 func (s *VaultService) CreateDecrypt(ctx context.Context, params *VaultCreateDecryptParams, opts ...RequestOption) (*DecryptResponse, error) {
 	var result DecryptResponse
 	_, err := s.client.request(ctx, "POST", "/vault/v1/keys/decrypt", nil, params, &result, opts)
@@ -86,8 +86,8 @@ type VaultCreateRekeyParams struct {
 	EncryptedKeys string `json:"encrypted_keys" url:"-"`
 }
 
-// CreateRekey re-encrypt a data key
-// Decrypt an existing data key and re-encrypt it under a new key context.
+// CreateRekey rekey a data key
+// Re-encrypt an existing data key under a new key context without re-encrypting the underlying data. Rekey operates within the calling WorkOS environment; it can't transfer a data key between environments. If the encrypted data key has multiple key entries, Vault uses the first entry it can decrypt. If none can be decrypted, Vault returns `400` with `{"error": "No valid key in metadata"}`.
 func (s *VaultService) CreateRekey(ctx context.Context, params *VaultCreateRekeyParams, opts ...RequestOption) (*CreateDataKeyResponse, error) {
 	var result CreateDataKeyResponse
 	_, err := s.client.request(ctx, "POST", "/vault/v1/keys/rekey", nil, params, &result, opts)

@@ -1460,6 +1460,8 @@ func (s *UserManagementService) DeleteRedirectURIs(ctx context.Context, id strin
 // UserManagementListAuthorizedApplicationsParams contains the parameters for ListAuthorizedApplications.
 type UserManagementListAuthorizedApplicationsParams struct {
 	PaginationParams
+	// OrganizationID is the ID of the organization to filter authorized applications by. When provided, only applications the user authorized for that organization are returned.
+	OrganizationID *string `url:"organization_id,omitempty" json:"-"`
 }
 
 // ListAuthorizedApplications
@@ -1469,7 +1471,7 @@ func (s *UserManagementService) ListAuthorizedApplications(ctx context.Context, 
 }
 
 // DeleteAuthorizedApplication delete an authorized application
-// Delete an existing Authorized Connect Application.
+// Revoke an authorized Connect application for a user. Passing an authorized application ID (`authorized_connect_app_...`) revokes that authorization (along with any sibling authorizations sharing consent through the same OAuth resource template); passing an application ID or client ID revokes all authorizations for the user and application.
 func (s *UserManagementService) DeleteAuthorizedApplication(ctx context.Context, userID string, applicationID string, opts ...RequestOption) error {
 	_, err := s.client.request(ctx, "DELETE", fmt.Sprintf("/user_management/users/%s/authorized_applications/%s", url.PathEscape(userID), url.PathEscape(applicationID)), nil, nil, nil, opts)
 	return err
