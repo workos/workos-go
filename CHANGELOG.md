@@ -1,5 +1,31 @@
 # Changelog
 
+## [11.1.0](https://github.com/workos/workos-go/compare/v11.0.0...v11.1.0) (2026-12-19)
+
+
+### Features
+
+* add FirstPage to the list iterator ([#680](https://github.com/workos/workos-go/issues/680)) ([e64fa49](https://github.com/workos/workos-go/commit/e64fa49cc978bcb793fe607daa05478f69d50da8))
+* **directory_sync:** Add directory sync API surface ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+* **events:** Add enum `IssuerTrustType` ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+* **multi_factor_auth:** Add MFA API surface ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+* **organizations:** Add organization API surface ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+* **pipes:** Add Pipes API surface ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+* **sso:** Add SSO API surface ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+* **user_management:** SDK surface change: Required field "OrganizationID" added to "UserManagementListAuthorizedApplicationsParams", which callers of "UserManagementService.ListAuthorizedApplications" pass in ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+* **user_management:** Update user management API surface ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+* **webhooks:** Add webhook API surface ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+
+
+### Bug Fixes
+
+* **deps:** update minor and patch updates ([#675](https://github.com/workos/workos-go/issues/675)) ([95606d1](https://github.com/workos/workos-go/commit/95606d117e5e9d12af4fc8075a623d0ac00c6cc3))
+* **events:** Update events API surface ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+* **organizations:** Update organization API surface ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+* **pipes:** Update Pipes API surface ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+* **user_management:** Update user management documentation ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+* **vault:** Update vault documentation ([#681](https://github.com/workos/workos-go/issues/681)) ([d3272be](https://github.com/workos/workos-go/commit/d3272beb84cb0d2353475a1e253841f63103d66d))
+
 ## [11.0.0](https://github.com/workos/workos-go/compare/v10.8.0...v11.0.0) (2026-12-10)
 
 ### ⚠ BREAKING CHANGES
