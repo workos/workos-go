@@ -255,6 +255,42 @@ func backoff(attempt int, lastErr error) time.Duration {
 	return wait
 }
 
+// maxRetryAfterSeconds is the largest delay backoff can turn into a time.Duration.
+// time.Duration(seconds) * time.Second overflows int64 above this.
+const maxRetryAfterSeconds = int64(math.MaxInt64 / int64(time.Second))
+
+// parseRetryAfterSeconds reads Retry-After as delay-seconds or an HTTP-date.
+// ok is false when the value is empty or neither form. A date that is not in
+// the future is zero seconds. Integer delay-seconds values are returned as
+// strconv.Atoi parsed them.
+func parseRetryAfterSeconds(header string, now time.Time) (int, bool) {
+	header = strings.TrimSpace(header)
+	if header == "" {
+		return 0, false
+	}
+	if seconds, err := strconv.Atoi(header); err == nil {
+		return seconds, true
+	}
+	when, err := http.ParseTime(header)
+	if err != nil {
+		return 0, false
+	}
+	d := when.Sub(now)
+	if d <= 0 {
+		return 0, true
+	}
+	// Time.Sub saturates at the maximum Duration. Ceil to whole seconds, then
+	// cap so backoff's time.Duration(seconds)*time.Second does not overflow.
+	seconds := int64(d / time.Second)
+	if d%time.Second != 0 {
+		seconds++
+	}
+	if seconds > maxRetryAfterSeconds {
+		seconds = maxRetryAfterSeconds
+	}
+	return int(seconds), true
+}
+
 func parseAPIError(resp *http.Response) error {
 	body, _ := io.ReadAll(resp.Body)
 
@@ -265,7 +301,7 @@ func parseAPIError(resp *http.Response) error {
 	}
 
 	if retryAfter := resp.Header.Get("Retry-After"); retryAfter != "" {
-		if seconds, err := strconv.Atoi(retryAfter); err == nil {
+		if seconds, ok := parseRetryAfterSeconds(retryAfter, time.Now()); ok {
 			apiErr.RetryAfter = seconds
 		}
 	}
