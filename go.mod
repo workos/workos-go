@@ -1,6 +1,6 @@
 // @oagen-ignore-file
 
-module github.com/workos/workos-go/v11
+module github.com/workos/workos-go/v12
 
 go 1.24
 
