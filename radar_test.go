@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/workos/workos-go/v11"
+	"github.com/workos/workos-go/v12"
 )
 
 func TestRadar_CreateAttempt(t *testing.T) {

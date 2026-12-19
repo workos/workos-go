@@ -1,5 +1,72 @@
 # Changelog
 
+## [12.0.0](https://github.com/workos/workos-go/compare/v11.0.0...v12.0.0) (2026-12-19)
+
+### Features
+
+* add FirstPage to the list iterator ([#680](https://github.com/workos/workos-go/issues/680)) ([e64fa49](https://github.com/workos/workos-go/commit/e64fa49cc978bcb793fe607daa05478f69d50da8))
+
+
+### Bug Fixes
+
+* **deps:** update minor and patch updates ([#675](https://github.com/workos/workos-go/issues/675)) ([95606d1](https://github.com/workos/workos-go/commit/95606d117e5e9d12af4fc8075a623d0ac00c6cc3))
+
+* [#681](https://github.com/workos/workos-go/pull/681) feat(generated)!: regenerate from spec (14 changes)
+
+  **Features**
+  * **[directory_sync](https://workos.com/docs/reference/directory-sync)**:
+    * Added `authentik scim v2.0` to `DirectoryType`
+  * **[multi_factor_auth](https://workos.com/docs/reference/authkit/mfa)**:
+    * Added `last_verified_at` to MFA models
+  * **[organizations](https://workos.com/docs/reference/organization)**:
+    * Added `organization_id` to `OrganizationAuthorizedConnectApplicationListData`
+    * Added enum `IssuerTrustsCreateRequestType`
+    * Added `not_openai_issuer` to `ErrorBodyCode`
+  * **[events](https://workos.com/docs/reference/events)**:
+    * Added enum `IssuerTrustType`
+  * **[pipes](https://workos.com/docs/reference/pipes)**:
+    * Added enum `ConnectedAccountStateReason`
+    * Added enum `DataIntegrationsListResponseDataConnectedAccountStateReason`
+  * **[sso](https://workos.com/docs/reference/sso)**:
+    * Added `KeycloakOIDC` to `ConnectionType`
+    * Added `KeycloakOIDC` to `ProfileConnectionType`
+    * Added `KeycloakOIDC` to `ConnectionsConnectionType`
+    * Added `AuthentikOIDC` to `ConnectionType`
+    * Added `AuthentikOIDC` to `ProfileConnectionType`
+    * Added `AuthentikOIDC` to `ConnectionsConnectionType`
+    * Added `AuthentikSAML` to `ConnectionType`
+    * Added `AuthentikSAML` to `ProfileConnectionType`
+    * Added `AuthentikSAML` to `ConnectionsConnectionType`
+  * **[user_management](https://workos.com/docs/reference/authkit/user)**:
+    * Added `organization_id` to `AuthorizedConnectApplicationListData`
+    * Added parameter `UserManagementUsersAuthorizedApplications.list.organization_id`
+  * **[webhooks](https://workos.com/docs/reference/webhooks)**:
+    * Added `authentication_factor.created` to `CreateWebhookEndpointEvents`
+    * Added `authentication_factor.deleted` to `CreateWebhookEndpointEvents`
+    * Added `authentication_factor.verified` to `CreateWebhookEndpointEvents`
+    * Added `authentication_factor.created` to `UpdateWebhookEndpointEvents`
+    * Added `authentication_factor.deleted` to `UpdateWebhookEndpointEvents`
+    * Added `authentication_factor.verified` to `UpdateWebhookEndpointEvents`
+
+  **Fixes**
+  * **[events](https://workos.com/docs/reference/events)**:
+    * Updated model `EventSchema`
+    * Changed the type of `IssuerTrust.type`
+  * **[organizations](https://workos.com/docs/reference/organization)**:
+    * Changed the type of `IssuerTrustsCreateRequest.type`
+  * **[pipes](https://workos.com/docs/reference/pipes)**:
+    * Changed the type of `ConnectedAccount.state_reason`
+    * Changed the type of `DataIntegrationsListResponseDataConnectedAccount.state_reason`
+    * Updated endpoint `GET /organizations/{organization_id}/connected_accounts/{slug}`
+    * Updated endpoint `POST /organizations/{organization_id}/connected_accounts/{slug}`
+    * Updated endpoint `PUT /organizations/{organization_id}/connected_accounts/{slug}`
+    * Updated endpoint `DELETE /organizations/{organization_id}/connected_accounts/{slug}`
+    * Updated endpoint `GET /organizations/{organization_id}/data_providers`
+  * **[vault](https://workos.com/docs/reference/vault)**:
+    * Updated the documentation of endpoint `POST /vault/v1/keys/data-key`
+    * Updated the documentation of endpoint `POST /vault/v1/keys/decrypt`
+    * Updated the documentation of endpoint `POST /vault/v1/keys/rekey`
+
 ## [11.0.0](https://github.com/workos/workos-go/compare/v10.8.0...v11.0.0) (2026-12-10)
 
 ### ⚠ BREAKING CHANGES

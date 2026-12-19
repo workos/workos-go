@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/workos/workos-go/v11"
+	"github.com/workos/workos-go/v12"
 )
 
 func TestGetJWKSURL_BuildsCorrectURL(t *testing.T) {
