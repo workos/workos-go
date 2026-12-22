@@ -172,10 +172,19 @@ func (c *Client) AuthKitPollDeviceCode(ctx context.Context, deviceCode string, i
 				DeviceCode: deviceCode,
 			}, opts...)
 			if err != nil {
-				// Check if this is an "authorization_pending" error; if so, keep polling.
+				// RFC 8628 reports device-flow state in the OAuth "error" field
+				// (APIError.ErrorCode). code() also accepts the legacy "code" field.
+				// slow_down requires the client to add 5s to the interval.
 				var apiErr *APIError
-				if errors.As(err, &apiErr) && apiErr.Code == "authorization_pending" {
-					continue
+				if errors.As(err, &apiErr) {
+					switch apiErr.code() {
+					case "authorization_pending":
+						continue
+					case "slow_down":
+						interval += 5
+						ticker.Reset(time.Duration(interval) * time.Second)
+						continue
+					}
 				}
 				return nil, err
 			}

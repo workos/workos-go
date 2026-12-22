@@ -8,8 +8,10 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"github.com/workos/workos-go/v11"
@@ -231,20 +233,23 @@ func TestAuthKitStartDeviceAuthorization(t *testing.T) {
 
 func TestAuthKitPollDeviceCode_Success(t *testing.T) {
 	var callCount atomic.Int32
+	pending, err := os.ReadFile("testdata/authorization_pending_oauth_error_body.json")
+	require.NoError(t, err)
+	okBody, err := os.ReadFile("testdata/authenticate_response.json")
+	require.NoError(t, err)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "POST", r.Method)
 		w.Header().Set("Content-Type", "application/json")
 
 		n := callCount.Add(1)
 		if n == 1 {
-			w.WriteHeader(http.StatusForbidden)
-			w.Write([]byte(`{"code":"authorization_pending","message":"Authorization is pending"}`))
+			w.WriteHeader(http.StatusBadRequest)
+			w.Write(pending)
 			return
 		}
 
 		w.WriteHeader(http.StatusOK)
-		fixture, _ := os.ReadFile("testdata/authenticate_response.json")
-		w.Write(fixture)
+		w.Write(okBody)
 	}))
 	defer server.Close()
 
@@ -279,4 +284,71 @@ func TestAuthKitPollDeviceCode_ContextCancellation(t *testing.T) {
 	_, err := client.AuthKitPollDeviceCode(ctx, "device_code_abc", 1)
 	require.Error(t, err)
 	require.ErrorIs(t, err, context.Canceled)
+}
+
+func TestAuthKitPollDeviceCode_SlowDownIncreasesInterval(t *testing.T) {
+	var callCount atomic.Int32
+	var mu sync.Mutex
+	var seen []time.Time
+	slow, err := os.ReadFile("testdata/slow_down_oauth_error_body.json")
+	require.NoError(t, err)
+	okBody, err := os.ReadFile("testdata/authenticate_response.json")
+	require.NoError(t, err)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		seen = append(seen, time.Now())
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+
+		n := callCount.Add(1)
+		if n == 1 {
+			w.WriteHeader(http.StatusBadRequest)
+			w.Write(slow)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write(okBody)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test",
+		workos.WithClientID("client_123"),
+		workos.WithBaseURL(server.URL),
+	)
+
+	result, err := client.AuthKitPollDeviceCode(context.Background(), "device_code_abc", 1)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Equal(t, int32(2), callCount.Load())
+
+	mu.Lock()
+	defer mu.Unlock()
+	require.Len(t, seen, 2)
+	// The poll starts at 1s. RFC 8628 requires slow_down to add 5s before the next request.
+	require.GreaterOrEqual(t, seen[1].Sub(seen[0]), 5*time.Second)
+}
+
+func TestAuthKitPollDeviceCode_AccessDeniedStops(t *testing.T) {
+	var callCount atomic.Int32
+	body, err := os.ReadFile("testdata/access_denied_oauth_error_body.json")
+	require.NoError(t, err)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		callCount.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write(body)
+	}))
+	defer server.Close()
+
+	client := workos.NewClient("sk_test",
+		workos.WithClientID("client_123"),
+		workos.WithBaseURL(server.URL),
+	)
+
+	_, err = client.AuthKitPollDeviceCode(context.Background(), "device_code_abc", 1)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "access_denied")
+	require.Equal(t, int32(1), callCount.Load())
 }
