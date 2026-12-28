@@ -82,6 +82,46 @@ func TestEmailVerificationRequiredError(t *testing.T) {
 	require.Equal(t, "req_test_123", emailErr.RequestID)
 }
 
+func TestCompromisedPasswordRemediationRequiredError(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		body  string
+		token string
+	}{
+		{
+			name:  "with pending authentication token",
+			body:  `{"code":"compromised_password_remediation_required","pending_authentication_token":"test_pending_token"}`,
+			token: "test_pending_token",
+		},
+		{
+			name: "with code only",
+			body: `{"code":"compromised_password_remediation_required"}`,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client, close := errTestClient(http.StatusForbidden, tt.body)
+			defer close()
+
+			_, err := client.UserManagement().AuthenticateWithPassword(context.Background(), &UserManagementAuthenticateWithPasswordParams{
+				Email:    "user@example.com",
+				Password: "test-password",
+			})
+
+			var remediationErr *CompromisedPasswordRemediationRequiredError
+			require.ErrorAs(t, err, &remediationErr)
+			require.Equal(t, CompromisedPasswordRemediationRequiredCode, remediationErr.Code)
+			require.Equal(t, http.StatusForbidden, remediationErr.StatusCode)
+			require.Equal(t, "req_test_123", remediationErr.RequestID)
+			require.Equal(t, tt.token, remediationErr.PendingAuthenticationToken)
+			require.Equal(t, tt.body, remediationErr.RawBody)
+
+			var apiErr *APIError
+			require.ErrorAs(t, err, &apiErr)
+			require.Same(t, remediationErr.APIError, apiErr)
+		})
+	}
+}
+
 func TestMFAEnrollmentError(t *testing.T) {
 	client, close := errTestClient(422, `{
 		"code": "mfa_enrollment",
