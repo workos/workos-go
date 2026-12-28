@@ -84,14 +84,30 @@ func TestEmailVerificationRequiredError(t *testing.T) {
 
 func TestCompromisedPasswordRemediationRequiredError(t *testing.T) {
 	for _, tt := range []struct {
-		name  string
-		body  string
-		token string
+		name    string
+		body    string
+		token   string
+		message string
 	}{
 		{
-			name:  "with pending authentication token",
-			body:  `{"code":"compromised_password_remediation_required","pending_authentication_token":"test_pending_token"}`,
-			token: "test_pending_token",
+			name: "with pending authentication token",
+			body: `{
+				"code": "compromised_password_remediation_required",
+				"message": "The user must reset their compromised password.",
+				"pending_authentication_token": "test_pending_token",
+				"user": {
+					"object": "user",
+					"id": "user_01E4ZCR3C56J083X43JQXF3JK5",
+					"email": "user@example.com",
+					"first_name": "Example",
+					"last_name": "User",
+					"email_verified": true,
+					"created_at": "2021-06-25T19:07:33.155Z",
+					"updated_at": "2021-06-25T19:07:33.155Z"
+				}
+			}`,
+			token:   "test_pending_token",
+			message: "The user must reset their compromised password.",
 		},
 		{
 			name: "with code only",
@@ -113,6 +129,7 @@ func TestCompromisedPasswordRemediationRequiredError(t *testing.T) {
 			require.Equal(t, http.StatusForbidden, remediationErr.StatusCode)
 			require.Equal(t, "req_test_123", remediationErr.RequestID)
 			require.Equal(t, tt.token, remediationErr.PendingAuthenticationToken)
+			require.Equal(t, tt.message, remediationErr.Message)
 			require.Equal(t, tt.body, remediationErr.RawBody)
 
 			var apiErr *APIError
