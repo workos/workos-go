@@ -82,6 +82,71 @@ func TestEmailVerificationRequiredError(t *testing.T) {
 	require.Equal(t, "req_test_123", emailErr.RequestID)
 }
 
+func TestCompromisedPasswordRemediationRequiredError(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		body    string
+		token   string
+		message string
+		userID  string
+	}{
+		{
+			name: "with pending authentication token",
+			body: `{
+				"code": "compromised_password_remediation_required",
+				"message": "The user must reset their compromised password.",
+				"pending_authentication_token": "test_pending_token",
+				"user": {
+					"object": "user",
+					"id": "user_01E4ZCR3C56J083X43JQXF3JK5",
+					"email": "user@example.com",
+					"first_name": "Example",
+					"last_name": "User",
+					"email_verified": true,
+					"created_at": "2021-06-25T19:07:33.155Z",
+					"updated_at": "2021-06-25T19:07:33.155Z"
+				}
+			}`,
+			token:   "test_pending_token",
+			message: "The user must reset their compromised password.",
+			userID:  "user_01E4ZCR3C56J083X43JQXF3JK5",
+		},
+		{
+			name: "with code only",
+			body: `{"code":"compromised_password_remediation_required"}`,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client, close := errTestClient(http.StatusForbidden, tt.body)
+			defer close()
+
+			_, err := client.UserManagement().AuthenticateWithPassword(context.Background(), &UserManagementAuthenticateWithPasswordParams{
+				Email:    "user@example.com",
+				Password: "test-password",
+			})
+
+			var remediationErr *CompromisedPasswordRemediationRequiredError
+			require.ErrorAs(t, err, &remediationErr)
+			require.Equal(t, CompromisedPasswordRemediationRequiredCode, remediationErr.Code)
+			require.Equal(t, http.StatusForbidden, remediationErr.StatusCode)
+			require.Equal(t, "req_test_123", remediationErr.RequestID)
+			require.Equal(t, tt.token, remediationErr.PendingAuthenticationToken)
+			require.Equal(t, tt.message, remediationErr.Message)
+			require.Equal(t, tt.body, remediationErr.RawBody)
+			if tt.userID == "" {
+				require.Equal(t, User{}, remediationErr.User)
+			} else {
+				require.Equal(t, tt.userID, remediationErr.User.ID)
+				require.Equal(t, "user@example.com", remediationErr.User.Email)
+			}
+
+			var apiErr *APIError
+			require.ErrorAs(t, err, &apiErr)
+			require.Same(t, remediationErr.APIError, apiErr)
+		})
+	}
+}
+
 func TestMFAEnrollmentError(t *testing.T) {
 	client, close := errTestClient(422, `{
 		"code": "mfa_enrollment",

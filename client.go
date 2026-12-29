@@ -298,11 +298,15 @@ func parseAPIError(resp *http.Response) error {
 // returns a structured error type. Returns nil if the error is not a
 // recognized authentication error.
 func parseAuthenticationError(apiErr *APIError, body []byte) error {
-	// Check code/message format (email_verification_required, mfa_*, organization_selection_required, radar_email_challenge)
+	// Check the code/message format.
 	if apiErr.Code != "" {
 		switch apiErr.Code {
 		case EmailVerificationRequiredCode:
 			e := &EmailVerificationRequiredError{APIError: apiErr}
+			_ = json.Unmarshal(body, e)
+			return e
+		case CompromisedPasswordRemediationRequiredCode:
+			e := &CompromisedPasswordRemediationRequiredError{APIError: apiErr}
 			_ = json.Unmarshal(body, e)
 			return e
 		case MFAEnrollmentCode:

@@ -130,6 +130,7 @@ func (e *NetworkError) Unwrap() error { return e.Err }
 // Authentication error code constants.
 const (
 	EmailVerificationRequiredCode                 = "email_verification_required"
+	CompromisedPasswordRemediationRequiredCode    = "compromised_password_remediation_required"
 	MFAEnrollmentCode                             = "mfa_enrollment"
 	MFAChallengeCode                              = "mfa_challenge"
 	OrganizationSelectionRequiredCode             = "organization_selection_required"
@@ -152,6 +153,15 @@ type EmailVerificationRequiredError struct {
 
 func (e *EmailVerificationRequiredError) Error() string { return e.APIError.Error() }
 func (e *EmailVerificationRequiredError) Unwrap() error { return e.APIError }
+
+// CompromisedPasswordRemediationRequiredError occurs when a user must reset a compromised password.
+type CompromisedPasswordRemediationRequiredError struct {
+	*APIError
+	User User `json:"user"`
+}
+
+func (e *CompromisedPasswordRemediationRequiredError) Error() string { return e.APIError.Error() }
+func (e *CompromisedPasswordRemediationRequiredError) Unwrap() error { return e.APIError }
 
 // MFAEnrollmentError occurs when a user needs to enroll in MFA.
 type MFAEnrollmentError struct {
