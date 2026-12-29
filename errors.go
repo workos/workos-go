@@ -157,6 +157,7 @@ func (e *EmailVerificationRequiredError) Unwrap() error { return e.APIError }
 // CompromisedPasswordRemediationRequiredError occurs when a user must reset a compromised password.
 type CompromisedPasswordRemediationRequiredError struct {
 	*APIError
+	User User `json:"user"`
 }
 
 func (e *CompromisedPasswordRemediationRequiredError) Error() string { return e.APIError.Error() }

@@ -88,6 +88,7 @@ func TestCompromisedPasswordRemediationRequiredError(t *testing.T) {
 		body    string
 		token   string
 		message string
+		userID  string
 	}{
 		{
 			name: "with pending authentication token",
@@ -108,6 +109,7 @@ func TestCompromisedPasswordRemediationRequiredError(t *testing.T) {
 			}`,
 			token:   "test_pending_token",
 			message: "The user must reset their compromised password.",
+			userID:  "user_01E4ZCR3C56J083X43JQXF3JK5",
 		},
 		{
 			name: "with code only",
@@ -131,6 +133,12 @@ func TestCompromisedPasswordRemediationRequiredError(t *testing.T) {
 			require.Equal(t, tt.token, remediationErr.PendingAuthenticationToken)
 			require.Equal(t, tt.message, remediationErr.Message)
 			require.Equal(t, tt.body, remediationErr.RawBody)
+			if tt.userID == "" {
+				require.Equal(t, User{}, remediationErr.User)
+			} else {
+				require.Equal(t, tt.userID, remediationErr.User.ID)
+				require.Equal(t, "user@example.com", remediationErr.User.Email)
+			}
 
 			var apiErr *APIError
 			require.ErrorAs(t, err, &apiErr)

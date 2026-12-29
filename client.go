@@ -306,7 +306,9 @@ func parseAuthenticationError(apiErr *APIError, body []byte) error {
 			_ = json.Unmarshal(body, e)
 			return e
 		case CompromisedPasswordRemediationRequiredCode:
-			return &CompromisedPasswordRemediationRequiredError{APIError: apiErr}
+			e := &CompromisedPasswordRemediationRequiredError{APIError: apiErr}
+			_ = json.Unmarshal(body, e)
+			return e
 		case MFAEnrollmentCode:
 			e := &MFAEnrollmentError{APIError: apiErr}
 			_ = json.Unmarshal(body, e)
